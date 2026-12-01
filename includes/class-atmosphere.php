@@ -2120,7 +2120,10 @@ class Atmosphere {
 	 * Registered for every supported post type with `show_in_rest` so the
 	 * block-editor document panel can bind a toggle and a textarea to them
 	 * via the core entity store. Writing either requires `edit_post` on the
-	 * post.
+	 * post. Reading is limited to the `edit` context, which core only
+	 * grants per post to users who can edit it: the custom text is written
+	 * for Bluesky, not for the site, and core returns registered meta even
+	 * on password-protected posts.
 	 *
 	 * Also force-enables `custom-fields` support on each opted-in type:
 	 * without it, WordPress drops the editor's meta writes silently (see
@@ -2155,7 +2158,9 @@ class Atmosphere {
 					'type'              => 'boolean',
 					'single'            => true,
 					'default'           => false,
-					'show_in_rest'      => true,
+					'show_in_rest'      => array(
+						'schema' => array( 'context' => array( 'edit' ) ),
+					),
 					'sanitize_callback' => 'rest_sanitize_boolean',
 					'auth_callback'     => $auth_callback,
 				)
@@ -2168,7 +2173,9 @@ class Atmosphere {
 					'type'              => 'string',
 					'single'            => true,
 					'default'           => '',
-					'show_in_rest'      => true,
+					'show_in_rest'      => array(
+						'schema' => array( 'context' => array( 'edit' ) ),
+					),
 					'sanitize_callback' => 'sanitize_textarea_field',
 					'auth_callback'     => $auth_callback,
 				)
@@ -2183,8 +2190,9 @@ class Atmosphere {
 					'default'           => array(),
 					'show_in_rest'      => array(
 						'schema' => array(
-							'type'  => 'array',
-							'items' => array(
+							'type'    => 'array',
+							'context' => array( 'edit' ),
+							'items'   => array(
 								'type' => 'string',
 								'enum' => \array_merge(
 									array( Threadgate::AUDIENCE_NOBODY ),
