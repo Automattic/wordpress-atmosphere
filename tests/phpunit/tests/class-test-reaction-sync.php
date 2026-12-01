@@ -586,6 +586,17 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Backslashes in a reply survive the import. `wp_insert_comment()`
+	 * unslashes its input, so the data has to reach it slashed.
+	 */
+	public function test_import_keeps_backslashes() {
+		$comment_id = $this->import_reply( 'Saved to C:\\temp\\notes' );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertStringContainsString( 'C:\\temp\\notes', \get_comment( $comment_id )->comment_content );
+	}
+
+	/**
 	 * Markup a `preprocess_comment` callback adds is cleaned like the rest
 	 * of the content, as in core, where kses runs after the filter.
 	 */

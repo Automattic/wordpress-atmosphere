@@ -1707,6 +1707,13 @@ class Reaction_Sync {
 		);
 
 		/*
+		 * From here on the data is slashed, as in `wp_new_comment()`:
+		 * `wp_insert_comment()` unslashes it, and so does the comment meta
+		 * it stores. Unslashed, every backslash in a reply would be lost.
+		 */
+		$comment_data = \wp_slash( $comment_data );
+
+		/*
 		 * Run the full WordPress moderation pipeline rather than just
 		 * gating on `comment_moderation`. `wp_allow_comment()` evaluates
 		 * the same chain WordPress applies to native comment submissions:
