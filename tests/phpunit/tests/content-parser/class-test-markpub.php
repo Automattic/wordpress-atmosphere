@@ -35,6 +35,22 @@ class Test_Markpub extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Parse content as the body of the given post.
+	 *
+	 * Markpub reads the post's rendered block tree, so the content has to
+	 * be the post's own.
+	 *
+	 * @param string   $content Post content.
+	 * @param \WP_Post $post    Post to carry the content.
+	 * @return array|null
+	 */
+	private function parse_content( string $content, \WP_Post $post ): ?array {
+		$post->post_content = $content;
+
+		return $this->parser->parse( $content, $post );
+	}
+
+	/**
 	 * Test get_type returns the markpub NSID.
 	 */
 	public function test_get_type() {
@@ -73,11 +89,33 @@ class Test_Markpub extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A visible block Markpub only handles through its fallback keeps Markpub.
+	 */
+	public function test_applies_to_visible_unknown_block() {
+		$post = self::factory()->post->create_and_get(
+			array( 'post_content' => '<!-- wp:verse --><pre class="wp-block-verse">Roses are red.</pre><!-- /wp:verse -->' )
+		);
+
+		$this->assertTrue( $this->parser->applies_to( $post ) );
+	}
+
+	/**
+	 * A visible image without an attachment ID keeps Markpub.
+	 */
+	public function test_applies_to_visible_image_without_attachment_id() {
+		$post = self::factory()->post->create_and_get(
+			array( 'post_content' => '<!-- wp:image --><figure class="wp-block-image"><img src="https://example.com/photo.jpg?a=1&amp;b=2" alt="A photo"/></figure><!-- /wp:image -->' )
+		);
+
+		$this->assertTrue( $this->parser->applies_to( $post ) );
+	}
+
+	/**
 	 * Test parse returns correct top-level structure.
 	 */
 	public function test_parse_returns_correct_structure() {
 		$post   = self::factory()->post->create_and_get();
-		$result = $this->parser->parse(
+		$result = $this->parse_content(
 			'<!-- wp:paragraph --><p>Hello world</p><!-- /wp:paragraph -->',
 			$post
 		);
@@ -99,7 +137,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$content = "<!-- wp:paragraph -->\n<p>First paragraph</p>\n<!-- /wp:paragraph -->\n\n"
 			. "<!-- wp:paragraph -->\n<p>Second paragraph</p>\n<!-- /wp:paragraph -->";
 
-		$result   = $this->parser->parse( $content, $post );
+		$result   = $this->parse_content( $content, $post );
 		$markdown = $result['text']['markdown'];
 
 		$this->assertStringContainsString( 'First paragraph', $markdown );
@@ -113,7 +151,7 @@ class Test_Markpub extends WP_UnitTestCase {
 	public function test_converts_headings() {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:heading {"level":2} --><h2>My Heading</h2><!-- /wp:heading -->';
-		$result  = $this->parser->parse( $content, $post );
+		$result  = $this->parse_content( $content, $post );
 
 		$this->assertSame( '## My Heading', $result['text']['markdown'] );
 	}
@@ -124,7 +162,7 @@ class Test_Markpub extends WP_UnitTestCase {
 	public function test_converts_heading_level_3() {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:heading {"level":3} --><h3>Sub Heading</h3><!-- /wp:heading -->';
-		$result  = $this->parser->parse( $content, $post );
+		$result  = $this->parse_content( $content, $post );
 
 		$this->assertSame( '### Sub Heading', $result['text']['markdown'] );
 	}
@@ -138,8 +176,8 @@ class Test_Markpub extends WP_UnitTestCase {
 		$too_low  = '<!-- wp:heading {"level":-1} --><h2>Low</h2><!-- /wp:heading -->';
 		$too_high = '<!-- wp:heading {"level":99} --><h2>High</h2><!-- /wp:heading -->';
 
-		$this->assertSame( '# Low', $this->parser->parse( $too_low, $post )['text']['markdown'] );
-		$this->assertSame( '###### High', $this->parser->parse( $too_high, $post )['text']['markdown'] );
+		$this->assertSame( '# Low', $this->parse_content( $too_low, $post )['text']['markdown'] );
+		$this->assertSame( '###### High', $this->parse_content( $too_high, $post )['text']['markdown'] );
 	}
 
 	/**
@@ -148,7 +186,7 @@ class Test_Markpub extends WP_UnitTestCase {
 	public function test_converts_links() {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:paragraph --><p>Visit <a href="https://example.com">Example</a> today.</p><!-- /wp:paragraph -->';
-		$result  = $this->parser->parse( $content, $post );
+		$result  = $this->parse_content( $content, $post );
 
 		$this->assertStringContainsString( '[Example](https://example.com)', $result['text']['markdown'] );
 	}
@@ -159,7 +197,7 @@ class Test_Markpub extends WP_UnitTestCase {
 	public function test_converts_bold() {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:paragraph --><p>This is <strong>bold</strong> text.</p><!-- /wp:paragraph -->';
-		$result  = $this->parser->parse( $content, $post );
+		$result  = $this->parse_content( $content, $post );
 
 		$this->assertStringContainsString( '**bold**', $result['text']['markdown'] );
 	}
@@ -170,7 +208,7 @@ class Test_Markpub extends WP_UnitTestCase {
 	public function test_converts_italic() {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:paragraph --><p>This is <em>italic</em> text.</p><!-- /wp:paragraph -->';
-		$result  = $this->parser->parse( $content, $post );
+		$result  = $this->parse_content( $content, $post );
 
 		$this->assertStringContainsString( '*italic*', $result['text']['markdown'] );
 	}
@@ -181,7 +219,7 @@ class Test_Markpub extends WP_UnitTestCase {
 	public function test_converts_images() {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:image --><figure class="wp-block-image"><img src="https://example.com/photo.jpg" alt="A photo" /></figure><!-- /wp:image -->';
-		$result  = $this->parser->parse( $content, $post );
+		$result  = $this->parse_content( $content, $post );
 
 		$this->assertStringContainsString( '![A photo](https://example.com/photo.jpg)', $result['text']['markdown'] );
 	}
@@ -192,7 +230,7 @@ class Test_Markpub extends WP_UnitTestCase {
 	public function test_converts_code_blocks() {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:code --><pre class="wp-block-code"><code>echo "hello";</code></pre><!-- /wp:code -->';
-		$result  = $this->parser->parse( $content, $post );
+		$result  = $this->parse_content( $content, $post );
 
 		$this->assertSame( "```\necho \"hello\";\n```", $result['text']['markdown'] );
 	}
@@ -203,7 +241,7 @@ class Test_Markpub extends WP_UnitTestCase {
 	public function test_converts_inline_code() {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:paragraph --><p>Use the <code>parse()</code> method.</p><!-- /wp:paragraph -->';
-		$result  = $this->parser->parse( $content, $post );
+		$result  = $this->parse_content( $content, $post );
 
 		$this->assertStringContainsString( '`parse()`', $result['text']['markdown'] );
 	}
@@ -216,7 +254,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$content = "<!-- wp:paragraph --><p>Before</p><!-- /wp:paragraph -->\n\n"
 			. "<!-- wp:separator --><hr class=\"wp-block-separator\"/><!-- /wp:separator -->\n\n"
 			. '<!-- wp:paragraph --><p>After</p><!-- /wp:paragraph -->';
-		$result  = $this->parser->parse( $content, $post );
+		$result  = $this->parse_content( $content, $post );
 
 		$this->assertSame( "Before\n\n---\n\nAfter", $result['text']['markdown'] );
 	}
@@ -227,7 +265,7 @@ class Test_Markpub extends WP_UnitTestCase {
 	public function test_empty_content() {
 		$post = self::factory()->post->create_and_get();
 
-		$this->assertNull( $this->parser->parse( '', $post ) );
+		$this->assertNull( $this->parse_content( '', $post ) );
 	}
 
 	/**
@@ -254,7 +292,7 @@ class Test_Markpub extends WP_UnitTestCase {
 
 		$post   = self::factory()->post->create_and_get();
 		$source = '<!-- wp:paragraph --><p>Hello</p><!-- /wp:paragraph -->';
-		$result = $this->parser->parse( $source, $post );
+		$result = $this->parse_content( $source, $post );
 
 		$this->assertSame( 'custom markdown', $result['text']['markdown'] );
 		$this->assertSame( 'Hello', $received['markdown'] );
@@ -269,7 +307,7 @@ class Test_Markpub extends WP_UnitTestCase {
 	public function test_converts_strikethrough() {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:paragraph --><p>This is <del>deleted</del> text.</p><!-- /wp:paragraph -->';
-		$result  = $this->parser->parse( $content, $post );
+		$result  = $this->parse_content( $content, $post );
 
 		$this->assertStringContainsString( '~~deleted~~', $result['text']['markdown'] );
 	}
@@ -279,7 +317,7 @@ class Test_Markpub extends WP_UnitTestCase {
 	 */
 	public function test_classic_content_fallback() {
 		$post   = self::factory()->post->create_and_get();
-		$result = $this->parser->parse( '<p>Classic editor content with <strong>bold</strong>.</p>', $post );
+		$result = $this->parse_content( '<p>Classic editor content with <strong>bold</strong>.</p>', $post );
 		$md     = $result['text']['markdown'];
 
 		$this->assertStringContainsString( '**bold**', $md );
@@ -300,7 +338,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '</figure>'
 			. "\n<!-- /wp:image -->";
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 		$md     = $result['text']['markdown'];
 
 		$this->assertStringContainsString( 'Real caption', $md );
@@ -318,7 +356,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '<div style="height:20px" aria-hidden="true" class="wp-block-spacer"></div>' . "\n"
 			. '<!-- /wp:spacer -->';
 
-		$this->assertNull( $this->parser->parse( $content, $post ) );
+		$this->assertNull( $this->parse_content( $content, $post ) );
 	}
 
 	/**
@@ -332,7 +370,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '<!-- wp:list-item --><li>Third</li><!-- /wp:list-item -->'
 			. "</ol>\n<!-- /wp:list -->";
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( "1. First\n2. Second\n3. Third", $result['text']['markdown'] );
 	}
@@ -348,7 +386,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '<!-- wp:list-item --><li>Third</li><!-- /wp:list-item -->'
 			. "</ul>\n<!-- /wp:list -->";
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( "- First\n- Second\n- Third", $result['text']['markdown'] );
 	}
@@ -364,7 +402,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '<!-- wp:list-item --><li>Third</li><!-- /wp:list-item -->'
 			. "</ol>\n<!-- /wp:list -->";
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( "1. First\n2. Third", $result['text']['markdown'] );
 	}
@@ -378,7 +416,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '<!-- wp:list-item --><li>some <strong>bold</strong></li><!-- /wp:list-item -->'
 			. "</ul>\n<!-- /wp:list -->";
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( '- some **bold**', $result['text']['markdown'] );
 	}
@@ -392,7 +430,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '<!-- wp:paragraph --><p>Paragraph text</p><!-- /wp:paragraph -->'
 			. '</blockquote><!-- /wp:quote -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( '> Paragraph text', $result['text']['markdown'] );
 	}
@@ -407,7 +445,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '<!-- wp:paragraph --><p>Second</p><!-- /wp:paragraph -->'
 			. '</blockquote><!-- /wp:quote -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( "> First\n> Second", $result['text']['markdown'] );
 	}
@@ -419,7 +457,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:quote --><blockquote class="wp-block-quote">Direct quote text</blockquote><!-- /wp:quote -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( '> Direct quote text', $result['text']['markdown'] );
 	}
@@ -433,7 +471,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '<!-- wp:paragraph --><p>Inside group</p><!-- /wp:paragraph -->'
 			. '</div><!-- /wp:group -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( 'Inside group', $result['text']['markdown'] );
 	}
@@ -447,7 +485,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '<!-- wp:paragraph --><p>Inside columns</p><!-- /wp:paragraph -->'
 			. '</div><!-- /wp:columns -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( 'Inside columns', $result['text']['markdown'] );
 	}
@@ -461,7 +499,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '<!-- wp:paragraph --><p>Inside column</p><!-- /wp:paragraph -->'
 			. '</div><!-- /wp:column -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( 'Inside column', $result['text']['markdown'] );
 	}
@@ -475,7 +513,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. '<!-- wp:paragraph --><p>Inside unknown</p><!-- /wp:paragraph -->'
 			. '</div><!-- /wp:custom/unknown -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( 'Inside unknown', $result['text']['markdown'] );
 	}
@@ -496,7 +534,7 @@ class Test_Markpub extends WP_UnitTestCase {
 			. "</figure><!-- /wp:image -->\n\n"
 			. '<!-- wp:paragraph --><p>After</p><!-- /wp:paragraph -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( 'After', $result['text']['markdown'] );
 	}
@@ -508,7 +546,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:heading --><h2>Default level</h2><!-- /wp:heading -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( '## Default level', $result['text']['markdown'] );
 	}
@@ -525,7 +563,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$content = "<!-- wp:heading --><h2>   </h2><!-- /wp:heading -->\n\n"
 			. '<!-- wp:paragraph --><p>After</p><!-- /wp:paragraph -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( 'After', $result['text']['markdown'] );
 	}
@@ -542,7 +580,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$content = "<!-- wp:paragraph --><p>   </p><!-- /wp:paragraph -->\n\n"
 			. '<!-- wp:paragraph --><p>After</p><!-- /wp:paragraph -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( 'After', $result['text']['markdown'] );
 	}
@@ -554,7 +592,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:code {"language":"php"} --><pre class="wp-block-code"><code>echo 1;</code></pre><!-- /wp:code -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertStringStartsWith( "```php\n", $result['text']['markdown'] );
 	}
@@ -566,7 +604,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:code --><pre class="wp-block-code"><code>&lt;div&gt;</code></pre><!-- /wp:code -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( "```\n<div>\n```", $result['text']['markdown'] );
 	}
@@ -578,7 +616,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:paragraph --><p>See <a href="https://en.wikipedia.org/wiki/Foo_(bar)">Foo</a>.</p><!-- /wp:paragraph -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 		$md     = $result['text']['markdown'];
 
 		$this->assertStringContainsString( '%28bar%29', $md );
@@ -592,7 +630,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:paragraph --><p>line1<br>line2</p><!-- /wp:paragraph -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertStringContainsString( "line1  \nline2", $result['text']['markdown'] );
 	}
@@ -604,7 +642,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:paragraph --><p>AT&amp;T&#8217;s</p><!-- /wp:paragraph -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 		$md     = $result['text']['markdown'];
 
 		$this->assertStringContainsString( 'AT&T', $md );
@@ -618,7 +656,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:paragraph --><p>Look <img src="x.jpg" alt="x"> here</p><!-- /wp:paragraph -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( 'Look ![x](x.jpg) here', $result['text']['markdown'] );
 	}
@@ -630,7 +668,7 @@ class Test_Markpub extends WP_UnitTestCase {
 		$post    = self::factory()->post->create_and_get();
 		$content = '<!-- wp:paragraph --><p><strong>bold <em>italic</em></strong></p><!-- /wp:paragraph -->';
 
-		$result = $this->parser->parse( $content, $post );
+		$result = $this->parse_content( $content, $post );
 
 		$this->assertSame( '**bold *italic***', $result['text']['markdown'] );
 	}

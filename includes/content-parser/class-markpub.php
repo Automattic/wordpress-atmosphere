@@ -33,8 +33,8 @@ class Markpub extends Parser_Base {
 	}
 
 	/**
-	 * Markpub reads saved markup, so only use it when render-time filters
-	 * did not hide that content from the public page.
+	 * Only use Markpub when the saved content survives rendering, see
+	 * {@see Parser_Base::saved_content_survives_rendering()}.
 	 *
 	 * @param \WP_Post $post The WordPress post object.
 	 * @return bool
@@ -46,14 +46,14 @@ class Markpub extends Parser_Base {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * $post is required by the Content_Parser contract so parsers can
-	 * access post metadata; Markpub only needs $content.
+	 * Reads the rendered block tree of $post, like Leaflet and pckt, not
+	 * the saved $content, so content hidden on the page is not published.
 	 *
-	 * @param string   $content Raw post content.
+	 * @param string   $content Publishable post content, passed on to the `atmosphere_html_to_markdown` filter.
 	 * @param \WP_Post $post    The WordPress post object.
 	 */
-	public function parse( string $content, \WP_Post $post ): ?array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found, VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		$blocks = \parse_blocks( $content );
+	public function parse( string $content, \WP_Post $post ): ?array {
+		$blocks = $this->get_blocks( $post );
 		$parts  = array();
 
 		foreach ( $blocks as $block ) {
