@@ -280,7 +280,7 @@ class API {
 					'status' => $status,
 					// The AT Protocol error name (e.g. `RecordNotFound`) so callers
 					// can tell an absent record from a transport/auth failure.
-					'error'  => (string) ( $body['error'] ?? '' ),
+					'error'  => \is_string( $body['error'] ?? null ) ? $body['error'] : '',
 				)
 			);
 		}
@@ -302,7 +302,10 @@ class API {
 	 * @return string
 	 */
 	private static function error_message( array $body, string $fallback ): string {
-		return $body['message'] ?? ( $body['error'] ?? $fallback );
+		$message = $body['message'] ?? ( $body['error'] ?? '' );
+
+		// A member that is not a string (an object or a list) would fail the return type.
+		return \is_string( $message ) && '' !== $message ? $message : $fallback;
 	}
 
 	/**

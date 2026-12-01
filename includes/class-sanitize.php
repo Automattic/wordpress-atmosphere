@@ -65,7 +65,12 @@ class Sanitize {
 		$auth_url = Client::authorize( $handle, 'settings' );
 
 		if ( \is_wp_error( $auth_url ) ) {
-			\add_settings_error( 'atmosphere', 'auth_failed', $auth_url->get_error_message() );
+			/*
+			 * The message can be text from the PDS or authorization server
+			 * the handle resolved to, and `settings_errors()` prints it as
+			 * HTML. Escape it here, where it enters the notice.
+			 */
+			\add_settings_error( 'atmosphere', 'auth_failed', \esc_html( $auth_url->get_error_message() ) );
 			return '';
 		}
 

@@ -255,6 +255,41 @@ class Test_Sanitize_Handle extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A PAR error text from the authorization server is escaped before it
+	 * becomes a settings notice, which `settings_errors()` prints as HTML.
+	 */
+	public function test_par_error_description_is_escaped_in_settings_notice(): void {
+		$this->become_admin();
+		$this->stub_resolver_chain( 'https://auth.example.com/oauth/authorize' );
+		$this->stub_response(
+			'oauth-authorization-server',
+			200,
+			array(
+				'issuer'                                => 'https://auth.example.com',
+				'token_endpoint'                        => 'https://auth.example.com/oauth/token',
+				'authorization_endpoint'                => 'https://auth.example.com/oauth/authorize',
+				'pushed_authorization_request_endpoint' => 'https://auth.example.com/oauth/par',
+			)
+		);
+		$this->stub_response(
+			'oauth/par',
+			400,
+			array(
+				'error'             => 'invalid_request',
+				'error_description' => '<img src=x onerror=alert(1)>',
+			)
+		);
+
+		Sanitize::handle( 'alice.bsky-test-handle.io' );
+
+		$errors = \get_settings_errors( 'atmosphere' );
+		$this->assertNotEmpty( $errors );
+		$this->assertSame( 'auth_failed', $errors[0]['code'] );
+		$this->assertStringNotContainsString( '<img', $errors[0]['message'] );
+		$this->assertSame( \esc_html( '<img src=x onerror=alert(1)>' ), $errors[0]['message'] );
+	}
+
+	/**
 	 * A valid HTTPS auth URL produces a redirect AND the auth-server
 	 * host appears in `allowed_redirect_hosts` for the call. Pins the
 	 * scoped-filter invariant so it can't regress to either (a) no

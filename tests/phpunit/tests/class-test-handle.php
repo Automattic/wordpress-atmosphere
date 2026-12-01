@@ -350,4 +350,35 @@ class Test_Handle extends WP_UnitTestCase {
 		$this->assertSame( 'rate_limited', $result->get_error_code() );
 		$this->assertSame( 'alice.bsky.social', \get_option( 'atmosphere_connection' )['handle'] );
 	}
+
+	/**
+	 * Error text from the PDS is escaped before it becomes a settings
+	 * notice, which `settings_errors()` prints as HTML.
+	 */
+	public function test_set_handle_escapes_pds_error_in_settings_notice(): void {
+		global $wp_settings_errors;
+		$wp_settings_errors = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		$this->force_urls( 'https://example.com' );
+		\update_option(
+			'atmosphere_connection',
+			array(
+				'handle'       => 'alice.bsky.social',
+				'did'          => 'did:plc:test',
+				'access_token' => 'tok',
+			)
+		);
+		$err = new \WP_Error( 'atmosphere_pds', '<img src=x onerror=alert(1)>' );
+		$this->add_filter_tracked( Handle::FILTER_PRE_UPDATE, static fn() => $err );
+
+		Handle::set_handle();
+
+		$errors             = \get_settings_errors( Handle::NOTICE_SETTING );
+		$wp_settings_errors = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		\delete_transient( 'settings_errors' );
+
+		$this->assertNotEmpty( $errors );
+		$this->assertStringNotContainsString( '<img', $errors[0]['message'] );
+		$this->assertStringContainsString( \esc_html( '<img src=x onerror=alert(1)>' ), $errors[0]['message'] );
+	}
 }
