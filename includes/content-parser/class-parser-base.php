@@ -85,14 +85,15 @@ abstract class Parser_Base implements Content_Parser {
 	/**
 	 * Parsed block tree of the rendered post, memoized per request.
 	 *
-	 * Parsed from the rendered post, not from the saved markup, so blocks,
-	 * shortcodes and text that render-time filters hide from visitors never
-	 * reach a parser. While rendering, each block is wrapped in its block
-	 * comments again, so the output parses back into a block tree; a block
-	 * that renders nothing is dropped. Its attributes stay as saved: a
-	 * block a plugin replaces with other output (like an image with a
-	 * membership notice) is caught by
-	 * {@see self::saved_content_survives_rendering()}.
+	 * Parsed from the rendered post, not from the saved markup, so content
+	 * that render-time filters hide from visitors never reaches a parser.
+	 * Each rendered block is wrapped in block comments again, under a prefix
+	 * that is new on every render; blocks that render nothing are dropped.
+	 * Block comments already in the output (like third-party text a
+	 * shortcode prints) are neutralized before the prefix becomes `wp:`, so
+	 * only the render's own comments parse as blocks. Attributes stay as
+	 * saved; {@see self::saved_content_survives_rendering()} catches a block
+	 * a plugin replaces with other output.
 	 *
 	 * @param \WP_Post $post The WordPress post object.
 	 * @return array Parsed blocks from parse_blocks().
@@ -104,7 +105,9 @@ abstract class Parser_Base implements Content_Parser {
 			return self::$block_cache[ $key ];
 		}
 
-		$keep_block_delimiters = static function ( $html, $block ) {
+		$prefix = 'atmosphere-' . \wp_generate_uuid4() . ':';
+
+		$keep_block_delimiters = static function ( $html, $block ) use ( $prefix ) {
 			if ( empty( $block['blockName'] ) ) {
 				return $html;
 			}
@@ -113,12 +116,18 @@ abstract class Parser_Base implements Content_Parser {
 				return '';
 			}
 
-			return \get_comment_delimited_block_content( $block['blockName'], $block['attrs'] ?? array(), $html );
+			$name  = \strip_core_block_namespace( $block['blockName'] );
+			$attrs = empty( $block['attrs'] ) ? '' : \serialize_block_attributes( $block['attrs'] ) . ' ';
+
+			return \sprintf( '<!-- %1$s%2$s %3$s-->%4$s<!-- /%1$s%2$s -->', $prefix, $name, $attrs, $html );
 		};
 
 		\add_filter( 'render_block', $keep_block_delimiters, PHP_INT_MAX, 2 );
 		$html = $this->render_as_visitor( $post );
 		\remove_filter( 'render_block', $keep_block_delimiters, PHP_INT_MAX );
+
+		$html = (string) \preg_replace( '#<!--(\s+/?)wp:#', '<!--$1untrusted-wp:', $html );
+		$html = \str_replace( array( '<!-- ' . $prefix, '<!-- /' . $prefix ), array( '<!-- wp:', '<!-- /wp:' ), $html );
 
 		self::$block_cache[ $key ] = \parse_blocks( \trim( $html ) );
 
@@ -136,6 +145,11 @@ abstract class Parser_Base implements Content_Parser {
 	 * @return bool
 	 */
 	final protected function has_blocks( \WP_Post $post ): bool {
+		// Classic content has no blocks to render, so skip the render.
+		if ( ! \has_blocks( get_publishable_content( $post ) ) ) {
+			return false;
+		}
+
 		foreach ( $this->get_blocks( $post ) as $block ) {
 			if ( ! empty( $block['blockName'] ) ) {
 				return true;
@@ -171,8 +185,6 @@ abstract class Parser_Base implements Content_Parser {
 	 *
 	 * Sets up the loop context for the post, renders through
 	 * {@see render_publishable_content()}, and restores the previous context.
-	 * Not cached: {@see self::get_rendered_html()} and
-	 * {@see self::get_blocks()} cache their own results.
 	 *
 	 * @param \WP_Post $post The WordPress post object.
 	 * @return string
@@ -434,12 +446,11 @@ abstract class Parser_Base implements Content_Parser {
 	/**
 	 * Whether saved block/classic content is still present after rendering.
 	 *
-	 * Structured parsers read the saved block tree directly. That is useful
-	 * for preserving block semantics, but it can bypass membership,
-	 * visibility, shortcode, or render-time filters that remove content
-	 * from the public page. Parsers that consume saved markup should use
-	 * this as an applies_to() guard and fall back to rendered HTML when it
-	 * returns false.
+	 * The block tree from {@see self::get_blocks()} is rendered, but its
+	 * attributes are the saved ones, and classic content has no tree. Use
+	 * this as an applies_to() guard so a parser falls back to rendered HTML
+	 * when, for example, an image a plugin replaced still has its attachment
+	 * ID, or classic content was changed by a render-time filter.
 	 *
 	 * @param \WP_Post $post The WordPress post object.
 	 * @return bool

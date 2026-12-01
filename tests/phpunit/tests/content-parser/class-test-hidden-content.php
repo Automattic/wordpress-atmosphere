@@ -2,11 +2,10 @@
 /**
  * Tests that no content parser publishes text the rendered post hides.
  *
- * Structured parsers read the saved block tree, so shortcodes, visibility
+ * Structured parsers read the rendered block tree, so shortcodes, visibility
  * plugins and render filters that remove content from the public page do
- * not reach them. Each parser either drops what it cannot verify or opts
- * out through `applies_to()`. These tests loop over every built-in parser,
- * so a new one fails here until it does the same.
+ * not reach them. These tests loop over every built-in parser, so a new one
+ * fails here until it does the same.
  *
  * @package Atmosphere
  * @group atmosphere
@@ -21,6 +20,7 @@ use Atmosphere\Atmosphere;
 use Atmosphere\Content_Parser\Parser_Base;
 use Atmosphere\Content_Parser\Registry;
 use function Atmosphere\get_publishable_content;
+use function Atmosphere\render_publishable_content;
 
 /**
  * Hidden content tests.
@@ -36,6 +36,8 @@ class Test_Hidden_Content extends \WP_UnitTestCase {
 
 	/**
 	 * Register the built-in parsers and a shortcode that renders nothing.
+	 *
+	 * Hooks added here are restored by the test case; shortcodes are not.
 	 */
 	public function set_up(): void {
 		parent::set_up();
@@ -49,11 +51,11 @@ class Test_Hidden_Content extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Restore the registry and drop the test hooks.
+	 * Restore the registry and drop the test shortcodes.
 	 */
 	public function tear_down(): void {
 		\remove_shortcode( 'atm_hidden' );
-		\remove_filter( 'render_block', array( $this, 'hide_marked_blocks' ), 10 );
+		\remove_shortcode( 'atm_inject' );
 		Registry::reset();
 		Atmosphere::register_default_content_parsers();
 
@@ -69,6 +71,31 @@ class Test_Hidden_Content extends \WP_UnitTestCase {
 	 */
 	public function hide_marked_blocks( $content, $block ) {
 		return empty( $block['attrs']['atmHidden'] ) ? $content : '';
+	}
+
+	/**
+	 * Assert that no parser that applies to the post outputs any of the needles.
+	 *
+	 * @param \WP_Post $post    The post.
+	 * @param string   ...$needles Strings that must not be in any parser's output.
+	 */
+	private function assert_no_parser_publishes( \WP_Post $post, string ...$needles ): void {
+		$parsers = Registry::all();
+		$this->assertNotEmpty( $parsers );
+
+		foreach ( $parsers as $type => $parser ) {
+			Parser_Base::flush_block_cache();
+
+			if ( ! $parser->applies_to( $post ) ) {
+				continue;
+			}
+
+			$output = (string) \wp_json_encode( $parser->parse( get_publishable_content( $post ), $post ) );
+
+			foreach ( $needles as $needle ) {
+				$this->assertStringNotContainsString( $needle, $output, "{$type} published {$needle}." );
+			}
+		}
 	}
 
 	/**
@@ -95,27 +122,15 @@ class Test_Hidden_Content extends \WP_UnitTestCase {
 	 * @param string $content Saved post content.
 	 */
 	public function test_no_parser_publishes_hidden_content( string $content ): void {
-		$post    = self::factory()->post->create_and_get( array( 'post_content' => $content ) );
-		$parsers = Registry::all();
+		$post = self::factory()->post->create_and_get( array( 'post_content' => $content ) );
 
-		$this->assertNotEmpty( $parsers );
-		$this->assertStringNotContainsString( self::MARKER, (string) \apply_filters( 'the_content', $post->post_content ), 'The fixture must hide the marker on the page.' );
-
-		foreach ( $parsers as $type => $parser ) {
-			if ( ! $parser->applies_to( $post ) ) {
-				continue;
-			}
-
-			Parser_Base::flush_block_cache();
-			$output = (string) \wp_json_encode( $parser->parse( get_publishable_content( $post ), $post ) );
-
-			$this->assertStringNotContainsString( self::MARKER, $output, "{$type} published hidden content." );
-		}
+		$this->assertStringNotContainsString( self::MARKER, render_publishable_content( $post ), 'The fixture must hide the marker on the page.' );
+		$this->assert_no_parser_publishes( $post, self::MARKER );
 	}
 
 	/**
-	 * An image a plugin replaces with a notice keeps none of its attributes,
-	 * so no parser publishes the attachment behind it.
+	 * An image a plugin replaces with a notice keeps its saved attributes,
+	 * but no parser publishes the attachment behind it.
 	 */
 	public function test_no_parser_publishes_image_replaced_by_notice(): void {
 		$attachment_id = $this->make_image_attachment( self::MARKER );
@@ -123,24 +138,31 @@ class Test_Hidden_Content extends \WP_UnitTestCase {
 			array( 'post_content' => '<!-- wp:paragraph --><p>Public intro.</p><!-- /wp:paragraph -->' . $this->image_block( $attachment_id ) )
 		);
 
-		$notice = static function ( $content, $block ) {
-			return 'core/image' === ( $block['blockName'] ?? '' ) ? '<p>Subscribe to see this image.</p>' : $content;
-		};
-		\add_filter( 'render_block', $notice, 10, 2 );
+		\add_filter(
+			'render_block',
+			static fn( $content, $block ) => 'core/image' === ( $block['blockName'] ?? '' ) ? '<p>Subscribe to see this image.</p>' : $content,
+			10,
+			2
+		);
 
-		foreach ( Registry::all() as $type => $parser ) {
-			Parser_Base::flush_block_cache();
+		$this->assert_no_parser_publishes( $post, self::MARKER, 'bafyfakecid' );
+	}
 
-			if ( ! $parser->applies_to( $post ) ) {
-				continue;
-			}
+	/**
+	 * Block comments in rendered output that the render did not write, like
+	 * third-party text printed by a shortcode, do not become blocks, so they
+	 * cannot hand a parser an attachment ID.
+	 */
+	public function test_no_parser_publishes_image_injected_through_shortcode(): void {
+		$attachment_id = $this->make_image_attachment( self::MARKER );
+		$injected      = \sprintf( '<!-- /wp:shortcode --><!-- wp:image {"id":%1$d} /--><!-- wp:shortcode -->wp-image-%1$d', $attachment_id );
 
-			$output = (string) \wp_json_encode( $parser->parse( get_publishable_content( $post ), $post ) );
+		\add_shortcode( 'atm_inject', static fn() => $injected );
 
-			$this->assertStringNotContainsString( self::MARKER, $output, "{$type} published the replaced image's alt text." );
-			$this->assertStringNotContainsString( 'bafyfakecid', $output, "{$type} published the replaced image." );
-		}
+		$post = self::factory()->post->create_and_get(
+			array( 'post_content' => '<!-- wp:paragraph --><p>Public intro.</p><!-- /wp:paragraph --><!-- wp:shortcode -->[atm_inject]<!-- /wp:shortcode -->' )
+		);
 
-		\remove_filter( 'render_block', $notice, 10 );
+		$this->assert_no_parser_publishes( $post, self::MARKER, 'bafyfakecid' );
 	}
 }
