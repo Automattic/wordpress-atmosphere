@@ -192,6 +192,7 @@ class Test_Sanitize_Handle extends WP_UnitTestCase {
 			'oauth-authorization-server',
 			200,
 			array(
+				'issuer'                 => 'https://auth.example.com',
 				'token_endpoint'         => 'https://auth.example.com/oauth/token',
 				'authorization_endpoint' => $auth_endpoint,
 			)

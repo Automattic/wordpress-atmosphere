@@ -121,6 +121,7 @@ class Test_Connection_Controller extends WP_UnitTestCase {
 			'oauth-authorization-server',
 			200,
 			array(
+				'issuer'                 => 'https://auth.example.com',
 				'token_endpoint'         => 'https://auth.example.com/oauth/token',
 				'authorization_endpoint' => 'https://auth.example.com/oauth/authorize',
 			)

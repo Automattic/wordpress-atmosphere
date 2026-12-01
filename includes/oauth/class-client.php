@@ -583,9 +583,10 @@ class Client {
 	 *
 	 * @param string $code  Authorization code.
 	 * @param string $state CSRF state from query string.
+	 * @param string $iss   Issuer from query string; must match the resolved authorization server.
 	 * @return true|\WP_Error
 	 */
-	public static function handle_callback( string $code, string $state ): true|\WP_Error {
+	public static function handle_callback( string $code, string $state, string $iss = '' ): true|\WP_Error {
 		$rate_limit = self::rate_limit_check();
 		if ( \is_wp_error( $rate_limit ) ) {
 			return $rate_limit;
@@ -642,6 +643,18 @@ class Client {
 
 		$token_endpoint = $resolved['auth_server']['token_endpoint'];
 		$issuer         = $resolved['auth_server']['issuer_url'];
+
+		/*
+		 * The authorization server names itself in the callback (RFC 9207,
+		 * required by AT Protocol OAuth), so a response from a different
+		 * server can't complete this flow.
+		 */
+		if ( '' === $iss || ! \hash_equals( (string) $issuer, $iss ) ) {
+			return new \WP_Error(
+				'atmosphere_issuer_mismatch',
+				\__( 'The sign-in response came from an unexpected server. Please try again.', 'atmosphere' )
+			);
+		}
 
 		/*
 		 * A flow started under the previous plugin version carries no
@@ -762,6 +775,19 @@ class Client {
 			}
 
 			return new \WP_Error( 'atmosphere_token', $msg, array( 'status' => $status ) );
+		}
+
+		/*
+		 * The tokens must belong to the account the flow resolved. Someone can
+		 * sign in with a different account on the consent screen, and a handle
+		 * can name a PDS the account does not own. Nothing is stored then.
+		 */
+		$sub = $data['sub'] ?? '';
+		if ( ! \is_string( $sub ) || ! \hash_equals( (string) $resolved['did'], $sub ) ) {
+			return new \WP_Error(
+				'atmosphere_account_mismatch',
+				\__( 'You signed in with a different Bluesky account than the one you entered. Please try again.', 'atmosphere' )
+			);
 		}
 
 		/*
@@ -1442,6 +1468,26 @@ class Client {
 						// An unparseable status leaves the key empty; the
 						// boundary then records the WP_Error code itself.
 						: ( \is_numeric( $status ) && (int) $status > 0 ? 'http_' . (int) $status : '' ),
+				)
+			);
+		}
+
+		/*
+		 * Refreshed tokens must still belong to the connected account. A
+		 * mismatch is permanent: the rotated refresh token is spent, so the
+		 * site needs a reconnect, the same as a revoked session.
+		 */
+		$sub = $data['sub'] ?? '';
+		if ( ! \is_string( $sub ) || ! \hash_equals( (string) ( $conn['did'] ?? '' ), $sub ) ) {
+			self::mark_needs_reauth( $conn, 'refresh_token' );
+			debug_log( 'refresh rejected: token response is for a different account' );
+
+			return new \WP_Error(
+				'atmosphere_needs_reauth',
+				\__( 'AT Protocol session expired. Reconnect to resume publishing.', 'atmosphere' ),
+				array(
+					'status'        => $status,
+					'refresh_error' => 'account_mismatch',
 				)
 			);
 		}

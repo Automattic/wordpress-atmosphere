@@ -310,6 +310,7 @@ class Test_Resolver extends WP_UnitTestCase {
 			'oauth-authorization-server',
 			200,
 			array(
+				'issuer'                 => 'https://auth.example.com',
 				'token_endpoint'         => 'http://169.254.169.254/latest/meta-data/',
 				'authorization_endpoint' => 'https://auth.example.com/oauth/authorize',
 			)
@@ -335,6 +336,7 @@ class Test_Resolver extends WP_UnitTestCase {
 			'oauth-authorization-server',
 			200,
 			array(
+				'issuer'                 => 'https://auth.example.com',
 				'token_endpoint'         => 'https://auth.example.com/oauth/token',
 				'authorization_endpoint' => 'http://auth.example.com/oauth/authorize',
 			)
@@ -361,6 +363,7 @@ class Test_Resolver extends WP_UnitTestCase {
 			'oauth-authorization-server',
 			200,
 			array(
+				'issuer'                                => 'https://auth.example.com',
 				'token_endpoint'                        => 'https://auth.example.com/oauth/token',
 				'authorization_endpoint'                => 'https://auth.example.com/oauth/authorize',
 				'pushed_authorization_request_endpoint' => 'http://127.0.0.1:8888/par',
@@ -388,6 +391,7 @@ class Test_Resolver extends WP_UnitTestCase {
 			'oauth-authorization-server',
 			200,
 			array(
+				'issuer'                 => 'https://auth.example.com',
 				'token_endpoint'         => 'https://auth.example.com/oauth/token',
 				'authorization_endpoint' => 'https://auth.example.com/oauth/authorize',
 			)
@@ -398,6 +402,49 @@ class Test_Resolver extends WP_UnitTestCase {
 		$this->assertIsArray( $result );
 		$this->assertSame( 'https://auth.example.com', $result['issuer_url'] );
 		$this->assertSame( 'https://auth.example.com/oauth/token', $result['token_endpoint'] );
+	}
+
+	/**
+	 * Metadata that does not name the issuer it was fetched for is rejected
+	 * (RFC 8414 §3.3).
+	 *
+	 * @dataProvider provide_wrong_metadata_issuers
+	 *
+	 * @param array $issuer Metadata fields naming the issuer.
+	 */
+	public function test_discover_auth_server_rejects_metadata_for_another_issuer( array $issuer ) {
+		$this->stub_response(
+			'oauth-protected-resource',
+			200,
+			array( 'authorization_servers' => array( 'https://auth.example.com' ) )
+		);
+
+		$this->stub_response(
+			'oauth-authorization-server',
+			200,
+			array(
+				'token_endpoint'         => 'https://auth.example.com/oauth/token',
+				'authorization_endpoint' => 'https://auth.example.com/oauth/authorize',
+			) + $issuer
+		);
+
+		$result = Resolver::discover_auth_server( 'https://pds.example.com' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_auth_meta_issuer_mismatch', $result->get_error_code() );
+	}
+
+	/**
+	 * Metadata issuers that are not the one the PDS names.
+	 *
+	 * @return array<string, array{0: array}>
+	 */
+	public static function provide_wrong_metadata_issuers(): array {
+		return array(
+			'other issuer'   => array( array( 'issuer' => 'https://evil.example.com' ) ),
+			'missing issuer' => array( array() ),
+			'non-string'     => array( array( 'issuer' => array( 'https://auth.example.com' ) ) ),
+		);
 	}
 
 	/**

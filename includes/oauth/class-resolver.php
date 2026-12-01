@@ -365,6 +365,18 @@ class Resolver {
 			);
 		}
 
+		/*
+		 * The metadata must name the issuer it was fetched for (RFC 8414
+		 * §3.3). The callback's `iss` is compared with this issuer, so it
+		 * has to be the server's own, not only the one the PDS lists.
+		 */
+		if ( ! isset( $meta['issuer'] ) || ! \is_string( $meta['issuer'] ) || $meta['issuer'] !== $issuer ) {
+			return new \WP_Error(
+				'atmosphere_auth_meta_issuer_mismatch',
+				\__( 'Authorization server metadata names a different issuer.', 'atmosphere' )
+			);
+		}
+
 		if ( ! \is_string( $meta['token_endpoint'] ) || ! self::is_safe_https_url( $meta['token_endpoint'] ) ) {
 			return new \WP_Error(
 				'atmosphere_unsafe_token_endpoint',
