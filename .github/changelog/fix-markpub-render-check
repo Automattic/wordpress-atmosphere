@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+With the Markdown content format, content that is hidden on your site, like shortcode content for members, is no longer published.

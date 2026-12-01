@@ -46,14 +46,14 @@ class Markpub extends Parser_Base {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * $post is required by the Content_Parser contract so parsers can
-	 * access post metadata; Markpub only needs $content.
+	 * Reads the rendered block tree of $post, like Leaflet and pckt, not
+	 * the saved $content, so content hidden on the page is not published.
 	 *
 	 * @param string   $content Raw post content.
 	 * @param \WP_Post $post    The WordPress post object.
 	 */
 	public function parse( string $content, \WP_Post $post ): ?array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found, VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		$blocks = \parse_blocks( $content );
+		$blocks = $this->get_blocks( $post );
 		$parts  = array();
 
 		foreach ( $blocks as $block ) {

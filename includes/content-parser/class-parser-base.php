@@ -83,7 +83,16 @@ abstract class Parser_Base implements Content_Parser {
 	}
 
 	/**
-	 * Parsed block tree for a post, memoized per request.
+	 * Parsed block tree of the rendered post, memoized per request.
+	 *
+	 * Parsed from the rendered post, not from the saved markup, so blocks,
+	 * shortcodes and text that render-time filters hide from visitors never
+	 * reach a parser. While rendering, each block is wrapped in its block
+	 * comments again, so the output parses back into a block tree; a block
+	 * that renders nothing is dropped. Its attributes stay as saved: a
+	 * block a plugin replaces with other output (like an image with a
+	 * membership notice) is caught by
+	 * {@see self::saved_content_survives_rendering()}.
 	 *
 	 * @param \WP_Post $post The WordPress post object.
 	 * @return array Parsed blocks from parse_blocks().
@@ -91,9 +100,27 @@ abstract class Parser_Base implements Content_Parser {
 	final protected function get_blocks( \WP_Post $post ): array {
 		$key = publishable_content_cache_key( $post );
 
-		if ( ! isset( self::$block_cache[ $key ] ) ) {
-			self::$block_cache[ $key ] = \parse_blocks( get_publishable_content( $post ) );
+		if ( isset( self::$block_cache[ $key ] ) ) {
+			return self::$block_cache[ $key ];
 		}
+
+		$keep_block_delimiters = static function ( $html, $block ) {
+			if ( empty( $block['blockName'] ) ) {
+				return $html;
+			}
+
+			if ( '' === \trim( (string) $html ) ) {
+				return '';
+			}
+
+			return \get_comment_delimited_block_content( $block['blockName'], $block['attrs'] ?? array(), $html );
+		};
+
+		\add_filter( 'render_block', $keep_block_delimiters, PHP_INT_MAX, 2 );
+		$html = $this->render_as_visitor( $post );
+		\remove_filter( 'render_block', $keep_block_delimiters, PHP_INT_MAX );
+
+		self::$block_cache[ $key ] = \parse_blocks( \trim( $html ) );
 
 		return self::$block_cache[ $key ];
 	}
@@ -128,13 +155,30 @@ abstract class Parser_Base implements Content_Parser {
 	 * @return string
 	 */
 	final protected function get_rendered_html( \WP_Post $post ): string {
-		global $wp_query;
-
 		$key = publishable_content_cache_key( $post );
 
 		if ( isset( self::$rendered_html_cache[ $key ] ) ) {
 			return self::$rendered_html_cache[ $key ];
 		}
+
+		self::$rendered_html_cache[ $key ] = \trim( $this->render_as_visitor( $post ) );
+
+		return self::$rendered_html_cache[ $key ];
+	}
+
+	/**
+	 * Render the publishable content as a logged-out visitor sees it.
+	 *
+	 * Sets up the loop context for the post, renders through
+	 * {@see render_publishable_content()}, and restores the previous context.
+	 * Not cached: {@see self::get_rendered_html()} and
+	 * {@see self::get_blocks()} cache their own results.
+	 *
+	 * @param \WP_Post $post The WordPress post object.
+	 * @return string
+	 */
+	private function render_as_visitor( \WP_Post $post ): string {
+		global $wp_query;
 
 		/*
 		 * setup_postdata() works through the global $wp_query, which can
@@ -173,9 +217,7 @@ abstract class Parser_Base implements Content_Parser {
 			}
 		}
 
-		self::$rendered_html_cache[ $key ] = \trim( $html );
-
-		return self::$rendered_html_cache[ $key ];
+		return $html;
 	}
 
 	/**
