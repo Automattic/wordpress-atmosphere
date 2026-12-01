@@ -795,6 +795,76 @@ class Test_Atmosphere extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Private comment types, like editor notes or order notes, are skipped,
+	 * also when they are approved, as a resolved note is.
+	 *
+	 * @dataProvider provide_private_comment_types
+	 *
+	 * @param string $type Comment type.
+	 */
+	public function test_private_comment_type_is_skipped( string $type ) {
+		$comment = $this->make_eligible_comment( array( 'comment_type' => $type ) );
+
+		$this->assertFalse( Atmosphere::should_publish_comment( $comment ) );
+	}
+
+	/**
+	 * Comment types that must never be published.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function provide_private_comment_types(): array {
+		return array(
+			'editor note' => array( 'note' ),
+			'order note'  => array( 'order_note' ),
+		);
+	}
+
+	/**
+	 * Ordinary comments are published, with or without the type set.
+	 *
+	 * @dataProvider provide_publishable_comment_types
+	 *
+	 * @param string $type Comment type.
+	 */
+	public function test_ordinary_comment_types_are_published( string $type ) {
+		$comment = $this->make_eligible_comment();
+
+		// Core stores an empty type as `comment` on insert, so set it on the object.
+		$comment->comment_type = $type;
+
+		$this->assertTrue( Atmosphere::should_publish_comment( $comment ) );
+	}
+
+	/**
+	 * Comment types published by default.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function provide_publishable_comment_types(): array {
+		return array(
+			'comment'        => array( 'comment' ),
+			'untyped legacy' => array( '' ),
+		);
+	}
+
+	/**
+	 * A site can allow a public custom comment type.
+	 */
+	public function test_publishable_comment_types_filter_allows_custom_type() {
+		$comment = $this->make_eligible_comment( array( 'comment_type' => 'review' ) );
+
+		$this->assertFalse( Atmosphere::should_publish_comment( $comment ) );
+
+		\add_filter(
+			'atmosphere_publishable_comment_types',
+			static fn( $types ) => \array_merge( $types, array( 'review' ) )
+		);
+
+		$this->assertTrue( Atmosphere::should_publish_comment( $comment ) );
+	}
+
+	/**
 	 * Unapproved comments are skipped.
 	 */
 	public function test_unapproved_comment_is_skipped() {
