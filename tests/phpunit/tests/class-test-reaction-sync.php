@@ -11,6 +11,7 @@ namespace Atmosphere\Tests;
 
 use WP_UnitTestCase;
 use Atmosphere\Reaction_Sync;
+use Atmosphere\Integrations\Akismet as AkismetIntegration;
 use Atmosphere\OAuth\DPoP;
 use Atmosphere\OAuth\Encryption;
 use Atmosphere\Transformer\Post as BskyPost;
@@ -409,11 +410,180 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 		$comment = \get_comment( $comment_id );
 
 		$this->assertStringContainsString(
-			'<a href="https://bsky.app/profile/jeremy.herve.bzh/post/3mnzu7nvcss2e">bsky.app/profile/jere...</a>',
+			'<a href="https://bsky.app/profile/jeremy.herve.bzh/post/3mnzu7nvcss2e" rel="nofollow ugc">bsky.app/profile/jere...</a>',
 			$comment->comment_content
 		);
 		// The plain-text portion survives intact.
 		$this->assertStringContainsString( 'An exact copy of my post :)', $comment->comment_content );
+	}
+
+	/**
+	 * Import a reply to a fresh cross-posted post through process_reply().
+	 *
+	 * @param string $text Reply text.
+	 * @return int|false Comment ID, or false when the import was dropped.
+	 */
+	private function import_reply( string $text ): int|false {
+		$post_id  = self::factory()->post->create();
+		$post_uri = 'at://did:plc:me/app.bsky.feed.post/' . $post_id;
+
+		\update_post_meta( $post_id, BskyPost::META_URI, $post_uri );
+
+		$notification                   = $this->reply_notification(
+			$post_uri,
+			'at://did:plc:replier/app.bsky.feed.post/reply' . $post_id,
+			array(
+				'did'    => 'did:plc:replier',
+				'handle' => 'replier.bsky.social',
+			)
+		);
+		$notification['record']['text'] = $text;
+
+		return ( new \ReflectionMethod( Reaction_Sync::class, 'process_reply' ) )->invoke( null, $notification );
+	}
+
+	/**
+	 * Imported replies go through `preprocess_comment` once, with slashed
+	 * data like every core comment hook, so anti-spam plugins see them.
+	 */
+	public function test_import_runs_preprocess_comment() {
+		$seen = array();
+		\add_filter(
+			'preprocess_comment',
+			static function ( $data ) use ( &$seen ) {
+				$seen[] = $data['comment_content'];
+				return $data;
+			}
+		);
+
+		$comment_id = $this->import_reply( 'A path: C:\\temp' );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertSame( array( \wp_slash( 'A path: C:\\temp' ) ), $seen );
+	}
+
+	/**
+	 * With the Akismet integration, Akismet's nonce check is off where
+	 * Akismet reads it (its own `preprocess_comment` callback, priority 1)
+	 * while an import runs through, and back on afterwards.
+	 */
+	public function test_import_switches_off_the_akismet_nonce_check() {
+		AkismetIntegration::init();
+
+		$during = null;
+		\add_filter(
+			'preprocess_comment',
+			static function ( $data ) use ( &$during ) {
+				$during = \apply_filters( 'akismet_comment_nonce', 'true' );
+				return $data;
+			},
+			1
+		);
+
+		$this->assertIsInt( $this->import_reply( 'Hello.' ) );
+		$this->assertSame( 'inactive', $during );
+		$this->assertSame( 'true', \apply_filters( 'akismet_comment_nonce', 'true' ) );
+	}
+
+	/**
+	 * A spam verdict made in `preprocess_comment` and applied through
+	 * `pre_comment_approved`, the way Akismet works, stores the reply as spam.
+	 */
+	public function test_import_honours_a_spam_verdict_from_preprocess_comment() {
+		$verdict = null;
+		\add_filter(
+			'preprocess_comment',
+			static function ( $data ) use ( &$verdict ) {
+				$verdict = \str_contains( $data['comment_content'], 'buy now' ) ? 'spam' : null;
+				return $data;
+			}
+		);
+		\add_filter(
+			'pre_comment_approved',
+			static function ( $approved ) use ( &$verdict ) {
+				return $verdict ?? $approved;
+			},
+			99
+		);
+
+		$comment_id = $this->import_reply( 'buy now' );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertSame( 'spam', \get_comment( $comment_id )->comment_approved );
+	}
+
+	/**
+	 * Links in imported replies carry `rel="nofollow ugc"`.
+	 */
+	public function test_import_marks_links_ugc() {
+		$post_id  = self::factory()->post->create();
+		$post_uri = 'at://did:plc:me/app.bsky.feed.post/ugc';
+
+		\update_post_meta( $post_id, BskyPost::META_URI, $post_uri );
+
+		$notification                     = $this->reply_notification(
+			$post_uri,
+			'at://did:plc:replier/app.bsky.feed.post/ugcreply',
+			array(
+				'did'    => 'did:plc:replier',
+				'handle' => 'replier.bsky.social',
+			)
+		);
+		$notification['record']['text']   = 'see example.com';
+		$notification['record']['facets'] = array(
+			array(
+				'index'    => array(
+					'byteStart' => 4,
+					'byteEnd'   => 15,
+				),
+				'features' => array(
+					array(
+						'$type' => 'app.bsky.richtext.facet#link',
+						'uri'   => 'https://example.com/spam',
+					),
+				),
+			),
+		);
+
+		$comment_id = ( new \ReflectionMethod( Reaction_Sync::class, 'process_reply' ) )->invoke( null, $notification );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertStringContainsString( 'rel="nofollow ugc"', \get_comment( $comment_id )->comment_content );
+	}
+
+	/**
+	 * A `preprocess_comment` callback that returns something other than an
+	 * array does not stop the import, and is reported with `_doing_it_wrong()`.
+	 */
+	public function test_import_survives_a_broken_preprocess_comment_filter() {
+		$this->setExpectedIncorrectUsage( 'Atmosphere\Reaction_Sync::insert_reaction' );
+		\add_filter( 'preprocess_comment', '__return_null' );
+
+		$comment_id = $this->import_reply( 'Still here.<script>alert(1)</script>' );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertStringContainsString( 'Still here.', \get_comment( $comment_id )->comment_content );
+		$this->assertStringNotContainsString( '<script', \get_comment( $comment_id )->comment_content, 'Content must be cleaned on this path too.' );
+	}
+
+	/**
+	 * Markup a `preprocess_comment` callback adds is cleaned like the rest
+	 * of the content, as in core, where kses runs after the filter.
+	 */
+	public function test_import_cleans_markup_added_in_preprocess_comment() {
+		\add_filter(
+			'preprocess_comment',
+			static function ( $data ) {
+				$data['comment_content'] .= \wp_slash( '<script>alert(1)</script><strong>bold</strong>' );
+				return $data;
+			}
+		);
+
+		$comment_id = $this->import_reply( 'Reply.' );
+		$content    = \get_comment( $comment_id )->comment_content;
+
+		$this->assertStringNotContainsString( '<script', $content );
+		$this->assertStringContainsString( '<strong>bold</strong>', $content );
 	}
 
 	/**
