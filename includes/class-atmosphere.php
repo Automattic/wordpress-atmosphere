@@ -1844,7 +1844,20 @@ class Atmosphere {
 			return false;
 		}
 
-		if ( \in_array( (string) $comment->comment_type, array( 'trackback', 'pingback' ), true ) ) {
+		/**
+		 * Filters the comment types that may be published to Bluesky.
+		 *
+		 * Only ordinary comments by default. Other types can be private,
+		 * like editor notes (`note`) or WooCommerce order notes, or are
+		 * not written by the commenter, like trackbacks and pingbacks.
+		 *
+		 * @since unreleased
+		 *
+		 * @param string[] $types Publishable comment types. `''` is a comment saved before WordPress 5.5.
+		 */
+		$types = (array) \apply_filters( 'atmosphere_publishable_comment_types', array( '', 'comment' ) );
+
+		if ( ! \in_array( (string) $comment->comment_type, $types, true ) ) {
 			return false;
 		}
 
