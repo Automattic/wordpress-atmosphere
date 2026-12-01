@@ -63,6 +63,34 @@ class Test_Akismet extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Imports are never discarded: with "discard the worst spam" on, Akismet
+	 * would end the request with `die()` before the sync saves its progress.
+	 * Form comments keep the setting.
+	 */
+	public function test_import_is_never_discarded() {
+		\update_option( 'akismet_strictness', '1' );
+
+		$strictness = static function ( array $fields ): string {
+			$during = '';
+			\add_filter(
+				'preprocess_comment',
+				static function ( $data ) use ( &$during ) {
+					$during = (string) \get_option( 'akismet_strictness' );
+					return $data;
+				},
+				1
+			);
+			\apply_filters( 'preprocess_comment', array( 'comment_content' => 'Hello.' ) + $fields );
+
+			return $during;
+		};
+
+		$this->assertSame( '0', $strictness( array( 'comment_meta' => array( Reaction_Sync::META_PROTOCOL => 'atproto' ) ) ) );
+		$this->assertSame( '1', \get_option( 'akismet_strictness' ), 'The setting is back afterwards.' );
+		$this->assertSame( '1', $strictness( array( 'comment_agent' => 'Mozilla/5.0' ) ) );
+	}
+
+	/**
 	 * Comments from the comment form keep the nonce check.
 	 */
 	public function test_form_comment_keeps_the_nonce_check() {
