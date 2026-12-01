@@ -334,11 +334,14 @@ class Handle {
 	 * Stores via the `settings_errors` transient so the message survives
 	 * the `wp_safe_redirect` admin-post handlers issue. Does not redirect.
 	 *
-	 * @param string $message Translated message to surface.
+	 * The message is escaped here because `settings_errors()` prints it as
+	 * HTML and it can carry error text from the PDS.
+	 *
+	 * @param string $message Translated plain-text message to surface.
 	 * @param string $type    Notice type (`success`, `error`, `warning`, `info`).
 	 */
 	private static function add_settings_notice( string $message, string $type ): void {
-		\add_settings_error( self::NOTICE_SETTING, 'atmosphere_domain_handle', $message, $type );
+		\add_settings_error( self::NOTICE_SETTING, 'atmosphere_domain_handle', \esc_html( $message ), $type );
 		\set_transient( 'settings_errors', \get_settings_errors(), 30 );
 	}
 

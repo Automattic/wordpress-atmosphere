@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Error messages from Bluesky servers are now shown as plain text on the settings page, so a server can no longer place markup or scripts in them.

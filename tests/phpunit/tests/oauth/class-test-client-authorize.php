@@ -317,6 +317,89 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A PAR error with a non-string `error_description` falls back to the
+	 * plugin's own message, so a hostile server cannot hand a list or an
+	 * object to code that prints the message.
+	 */
+	public function test_authorize_par_error_non_string_description_falls_back() {
+		$captured_args = null;
+		$this->mock_resolution_and_par( $captured_args );
+
+		\add_filter(
+			'pre_http_request',
+			static function ( $response, $args, $url ) {
+				if ( false !== \strpos( $url, 'oauth/par' ) ) {
+					return array(
+						'response' => array( 'code' => 400 ),
+						'headers'  => new \WpOrg\Requests\Utility\CaseInsensitiveDictionary( array() ),
+						'body'     => (string) \wp_json_encode( array( 'error_description' => array( 'nested' => 'value' ) ) ),
+					);
+				}
+
+				return $response;
+			},
+			20,
+			3
+		);
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_par', $result->get_error_code() );
+		$this->assertSame( 'PAR request failed.', $result->get_error_message() );
+	}
+
+	/**
+	 * A token-exchange error with a non-string `error_description` falls
+	 * back to the plugin's own message instead of reaching the
+	 * string-typed OAuth notice.
+	 */
+	public function test_handle_callback_token_error_non_string_description_falls_back() {
+		$jwk = DPoP::generate_key();
+
+		\set_transient( 'atmosphere_oauth_state', 'state-abc', HOUR_IN_SECONDS );
+		\set_transient( 'atmosphere_oauth_verifier', 'verifier-xyz', HOUR_IN_SECONDS );
+		\set_transient( 'atmosphere_oauth_dpop_jwk', Encryption::encrypt( (string) \wp_json_encode( $jwk ) ), HOUR_IN_SECONDS );
+		\set_transient(
+			'atmosphere_oauth_resolved',
+			array(
+				'did'          => 'did:plc:test',
+				'pds_endpoint' => 'https://pds.example.com',
+				'auth_server'  => array(
+					'token_endpoint' => 'https://auth.example.com/oauth/token',
+					'issuer_url'     => 'https://auth.example.com',
+				),
+				'handle'       => 'alice.example.com',
+				'client_id'    => Client::client_id(),
+			),
+			HOUR_IN_SECONDS
+		);
+
+		\add_filter(
+			'pre_http_request',
+			static function ( $response, $args, $url ) {
+				if ( false !== \strpos( $url, 'oauth/token' ) ) {
+					return array(
+						'response' => array( 'code' => 400 ),
+						'headers'  => new \WpOrg\Requests\Utility\CaseInsensitiveDictionary( array() ),
+						'body'     => (string) \wp_json_encode( array( 'error_description' => array( 'nested' => 'value' ) ) ),
+					);
+				}
+
+				return $response;
+			},
+			10,
+			3
+		);
+
+		$result = Client::handle_callback( 'code-123', 'state-abc' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_token', $result->get_error_code() );
+		$this->assertSame( 'Token exchange failed.', $result->get_error_message() );
+	}
+
+	/**
 	 * A connect attempt is not a flow that pins the signing key. With an
 	 * unreadable key and no live session, connecting replaces the key and
 	 * goes through; before, "Disconnect and connect again" looped.

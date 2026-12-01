@@ -561,7 +561,12 @@ class Client {
 		}
 
 		if ( ! is_success_status( $status ) || empty( $data['request_uri'] ) ) {
-			$msg = $data['error_description'] ?? ( $data['error'] ?? \__( 'PAR request failed.', 'atmosphere' ) );
+			// Remote text: only a non-empty string may become the message.
+			$msg = $data['error_description'] ?? ( $data['error'] ?? '' );
+			if ( ! \is_string( $msg ) || '' === $msg ) {
+				$msg = \__( 'PAR request failed.', 'atmosphere' );
+			}
+
 			return new \WP_Error( 'atmosphere_par', $msg, array( 'status' => $status ) );
 		}
 
@@ -750,7 +755,12 @@ class Client {
 		}
 
 		if ( ! is_success_status( $status ) || empty( $data['access_token'] ) ) {
-			$msg = $data['error_description'] ?? ( $data['error'] ?? \__( 'Token exchange failed.', 'atmosphere' ) );
+			// Remote text: only a non-empty string may become the message.
+			$msg = $data['error_description'] ?? ( $data['error'] ?? '' );
+			if ( ! \is_string( $msg ) || '' === $msg ) {
+				$msg = \__( 'Token exchange failed.', 'atmosphere' );
+			}
+
 			return new \WP_Error( 'atmosphere_token', $msg, array( 'status' => $status ) );
 		}
 

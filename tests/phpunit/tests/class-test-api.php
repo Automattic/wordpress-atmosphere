@@ -200,6 +200,25 @@ class Test_API extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * A PDS error body whose `message` is not a string falls back to the
+	 * plugin's own message instead of failing the string return type.
+	 */
+	public function test_non_string_error_message_falls_back() {
+		$this->stub_pds(
+			400,
+			array(
+				'error'   => array( 'InvalidRequest' ),
+				'message' => array( 'nested' => 'value' ),
+			)
+		);
+
+		$result = API::get( '/xrpc/com.atproto.repo.getRecord' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'PDS request failed.', $result->get_error_message() );
+	}
+
+	/**
 	 * Headers are read off every response, not just the 429s, so a long
 	 * run can watch its remaining budget before it runs out.
 	 */
