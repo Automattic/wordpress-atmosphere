@@ -567,6 +567,25 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A `preprocess_comment` callback that leaves no string as content does
+	 * not store "Array": the reaction keeps its own content.
+	 */
+	public function test_import_keeps_its_content_when_preprocess_comment_breaks_it() {
+		\add_filter(
+			'preprocess_comment',
+			static function ( $data ) {
+				$data['comment_content'] = array( 'broken' );
+				return $data;
+			}
+		);
+
+		$comment_id = $this->import_reply( 'Original reply.' );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertStringContainsString( 'Original reply.', \get_comment( $comment_id )->comment_content );
+	}
+
+	/**
 	 * Markup a `preprocess_comment` callback adds is cleaned like the rest
 	 * of the content, as in core, where kses runs after the filter.
 	 */
