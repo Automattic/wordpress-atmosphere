@@ -1702,6 +1702,14 @@ class Reaction_Sync {
 		// A callback that left no string keeps the reaction's own content.
 		$filtered_content = $comment_data['comment_content'] ?? null;
 
+		if ( ! \is_string( $filtered_content ) ) {
+			\_doing_it_wrong(
+				__METHOD__,
+				\esc_html__( 'preprocess_comment must leave comment_content a string; the imported comment keeps its own content.', 'atmosphere' ),
+				'unreleased'
+			);
+		}
+
 		$comment_data['comment_content'] = \wp_unslash(
 			\wp_rel_ugc( \wp_slash( \wp_kses_post( \is_string( $filtered_content ) ? $filtered_content : $content ) ) )
 		);

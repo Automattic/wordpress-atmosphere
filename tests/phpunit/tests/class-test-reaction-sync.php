@@ -571,6 +571,7 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 	 * not store "Array": the reaction keeps its own content.
 	 */
 	public function test_import_keeps_its_content_when_preprocess_comment_breaks_it() {
+		$this->setExpectedIncorrectUsage( 'Atmosphere\Reaction_Sync::insert_reaction' );
 		\add_filter(
 			'preprocess_comment',
 			static function ( $data ) {
