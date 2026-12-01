@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Replies imported from Bluesky are now checked by your anti-spam plugin, like Akismet, and their links are marked as user content (nofollow).

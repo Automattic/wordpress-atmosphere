@@ -1883,11 +1883,13 @@ class Atmosphere {
 		}
 
 		/*
-		 * Defence in depth: Reaction_Sync writes META_PROTOCOL after
-		 * wp_insert_comment, so if any caller ever fires comment_post
-		 * between the insert and the meta write, the gate above would
-		 * miss it. The sync always stamps its own agent string, which
-		 * is set before the insert — use it as a belt-and-braces check.
+		 * Defence in depth: Reaction_Sync passes META_PROTOCOL in
+		 * `comment_meta`, so wp_insert_comment() stores it with the row.
+		 * A `preprocess_comment` callback can drop that key, though; the
+		 * sync then writes the meta only after the insert, and a
+		 * comment_post fired in between would slip past the gate above.
+		 * The sync always stamps its own agent string, which is set
+		 * before the insert — use it as a belt-and-braces check.
 		 */
 		if ( 0 === \strpos( (string) $comment->comment_agent, 'ATmosphere/' ) ) {
 			return false;
