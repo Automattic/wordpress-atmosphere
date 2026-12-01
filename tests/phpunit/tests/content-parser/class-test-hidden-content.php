@@ -165,4 +165,32 @@ class Test_Hidden_Content extends \WP_UnitTestCase {
 
 		$this->assert_no_parser_publishes( $post, self::MARKER, 'bafyfakecid' );
 	}
+
+	/**
+	 * A render that throws does not leave the block-wrapping filter behind,
+	 * so later renders in the same request are not wrapped.
+	 */
+	public function test_failed_render_does_not_wrap_later_renders(): void {
+		$post   = self::factory()->post->create_and_get(
+			array( 'post_content' => '<!-- wp:paragraph --><p>Public intro.</p><!-- /wp:paragraph -->' )
+		);
+		$parser = Registry::all()['pub.leaflet.content']; // Its applies_to() builds the block tree first.
+
+		$throw = static function () {
+			throw new \RuntimeException( 'render failed' );
+		};
+		\add_filter( 'the_content', $throw, 1 );
+
+		$thrown = false;
+		try {
+			$parser->applies_to( $post );
+		} catch ( \RuntimeException $e ) {
+			$thrown = true;
+		}
+
+		\remove_filter( 'the_content', $throw, 1 );
+
+		$this->assertTrue( $thrown );
+		$this->assertStringNotContainsString( 'atmosphere-', (string) \apply_filters( 'the_content', $post->post_content ) );
+	}
 }

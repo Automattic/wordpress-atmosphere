@@ -123,8 +123,13 @@ abstract class Parser_Base implements Content_Parser {
 		};
 
 		\add_filter( 'render_block', $keep_block_delimiters, PHP_INT_MAX, 2 );
-		$html = $this->render_as_visitor( $post );
-		\remove_filter( 'render_block', $keep_block_delimiters, PHP_INT_MAX );
+
+		// Removed in `finally`, so the filter can't wrap later renders when a caller catches an exception.
+		try {
+			$html = $this->render_as_visitor( $post );
+		} finally {
+			\remove_filter( 'render_block', $keep_block_delimiters, PHP_INT_MAX );
+		}
 
 		$html = (string) \preg_replace( '#<!--(\s+/?)wp:#', '<!--$1untrusted-wp:', $html );
 		$html = \str_replace( array( '<!-- ' . $prefix, '<!-- /' . $prefix ), array( '<!-- wp:', '<!-- /wp:' ), $html );
