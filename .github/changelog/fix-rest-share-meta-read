@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+The custom Bluesky text and sharing settings of a post are now only visible to people who can edit the post, also on password-protected posts.
