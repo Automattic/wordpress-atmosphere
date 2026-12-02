@@ -3299,11 +3299,65 @@ class Atmosphere {
 			self::META_LAST_PUBLISH_ERROR,
 			array(
 				'code'     => (string) $error->get_error_code(),
-				'message'  => truncate_text( sanitize_text( $error->get_error_message() ), 300 ),
+				'message'  => truncate_text( sanitize_text( self::explain_publish_error( $error ) ), 300 ),
 				'retrying' => $retrying,
 				'time'     => \time(),
 			)
 		);
+	}
+
+	/**
+	 * The message the editor shows for a failed share.
+	 *
+	 * The plugin's own failure messages name CIDs, TIDs, DPoP proofs and
+	 * filter return shapes or token refresh locks, which an author cannot
+	 * act on. Those get plain words here; the technical text is already in
+	 * the debug log, written by {@see self::log_cron_error()} before every
+	 * failure is recorded. Every other error keeps its message: the plain
+	 * ones the plugin writes for authors, and the text the account's
+	 * server sent.
+	 *
+	 * @param \WP_Error $error The failure.
+	 * @return string Message for the editor, not yet sanitized.
+	 */
+	private static function explain_publish_error( \WP_Error $error ): string {
+		switch ( $error->get_error_code() ) {
+			case 'atmosphere_missing_cid':
+			case 'atmosphere_missing_uri':
+				return \__( 'The server that hosts your ATmosphere account sent an incomplete answer.', 'atmosphere' );
+
+			case 'atmosphere_thread_rollback_failed':
+				return \__( 'Sharing stopped halfway, and the parts already shared could not be removed. Check Bluesky for a partial thread.', 'atmosphere' );
+
+			case 'atmosphere_missing_tid':
+				return \__( 'ATmosphere’s saved record of this post is incomplete.', 'atmosphere' );
+
+			case 'atmosphere_refresh':
+			case 'atmosphere_refresh_locked':
+			case 'atmosphere_refresh_lock_expiring':
+			case 'atmosphere_refresh_on_hold':
+			case 'atmosphere_disconnected_mid_refresh':
+			case 'atmosphere_no_refresh':
+				return \__( 'The login to your ATmosphere account could not be renewed just now.', 'atmosphere' );
+
+			case 'atmosphere_client_authentication':
+				return \__( 'ATmosphere could not sign in to your ATmosphere account. Site Health shows what to do.', 'atmosphere' );
+
+			case 'atmosphere_client_authentication_key':
+				return \__( 'ATmosphere could not use its signing key. Disconnect and connect again to create a new one.', 'atmosphere' );
+
+			case 'atmosphere_rate_limited':
+				return \__( 'The server that hosts your ATmosphere account is busy right now.', 'atmosphere' );
+
+			case 'atmosphere_dpop':
+			case 'atmosphere_invalid_pre_apply_writes_return':
+			case 'atmosphere_invalid_pre_apply_writes_response':
+			case 'atmosphere_invalid_pre_get_record_return':
+				return \__( 'ATmosphere could not prepare the request. The debug log has the details.', 'atmosphere' );
+
+			default:
+				return $error->get_error_message();
+		}
 	}
 
 	/**
