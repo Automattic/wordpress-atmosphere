@@ -410,7 +410,8 @@ class Admin {
 
 		$result = Client::handle_callback(
 			\sanitize_text_field( $code ),
-			\sanitize_text_field( $state )
+			\sanitize_text_field( $state ),
+			\sanitize_text_field( (string) \filter_input( INPUT_GET, 'iss' ) )
 		);
 
 		$destination = self::oauth_return_destination( $origin );

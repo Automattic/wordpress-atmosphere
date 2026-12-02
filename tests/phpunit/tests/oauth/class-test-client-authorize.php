@@ -150,7 +150,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 			HOUR_IN_SECONDS
 		);
 
-		$result = Client::handle_callback( 'code-123', 'state-abc' );
+		$result = Client::handle_callback( 'code-123', 'state-abc', 'https://auth.example.com' );
 
 		$this->assertWPError( $result );
 		$this->assertSame( 'atmosphere_legacy_session', $result->get_error_code() );
@@ -182,7 +182,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 			HOUR_IN_SECONDS
 		);
 
-		$result = Client::handle_callback( 'code-123', 'state-abc' );
+		$result = Client::handle_callback( 'code-123', 'state-abc', 'https://auth.example.com' );
 
 		$this->assertWPError( $result );
 		$this->assertSame( 'atmosphere_decrypt', $result->get_error_code() );
@@ -232,6 +232,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 			array(
 				// No PAR endpoint — fall through to the plain-auth-URL branch
 				// so we don't have to stub PAR's request/response too.
+				'issuer'                 => 'https://auth.example.com',
 				'token_endpoint'         => 'https://auth.example.com/oauth/token',
 				'authorization_endpoint' => 'https://auth.example.com/oauth/authorize',
 			)
@@ -392,7 +393,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 			3
 		);
 
-		$result = Client::handle_callback( 'code-123', 'state-abc' );
+		$result = Client::handle_callback( 'code-123', 'state-abc', 'https://auth.example.com' );
 
 		$this->assertWPError( $result );
 		$this->assertSame( 'atmosphere_token', $result->get_error_code() );
@@ -455,6 +456,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 						'body'     => (string) \wp_json_encode(
 							array(
 								'access_token'  => 'access-token',
+								'sub'           => 'did:plc:test',
 								'refresh_token' => 'refresh-token',
 								'expires_in'    => 3600,
 							)
@@ -468,7 +470,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 			3
 		);
 
-		$result = Client::handle_callback( 'code-123', 'state-abc' );
+		$result = Client::handle_callback( 'code-123', 'state-abc', 'https://auth.example.com' );
 
 		$this->assertTrue( $result );
 		$this->assertSame( 0, $captured_args['redirection'] ?? null );
@@ -516,6 +518,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 			200,
 			array(
 				'access_token'  => 'access-token',
+				'sub'           => 'did:plc:test',
 				'refresh_token' => 'refresh-token',
 				'expires_in'    => 3600,
 			)
@@ -531,8 +534,140 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 			2
 		);
 
-		$this->assertTrue( Client::handle_callback( 'code-123', 'state-abc' ) );
+		$this->assertTrue( Client::handle_callback( 'code-123', 'state-abc', 'https://auth.example.com' ) );
 		$this->assertSame( array( 'did:plc:test', 'alice.example.com' ), $fired );
+	}
+
+	/**
+	 * Set up the transients of a pending connect for did:plc:test.
+	 */
+	private function start_pending_connect(): void {
+		\set_transient( 'atmosphere_oauth_state', 'state-abc', HOUR_IN_SECONDS );
+		\set_transient( 'atmosphere_oauth_verifier', 'verifier-xyz', HOUR_IN_SECONDS );
+		\set_transient( 'atmosphere_oauth_dpop_jwk', Encryption::encrypt( (string) \wp_json_encode( DPoP::generate_key() ) ), HOUR_IN_SECONDS );
+		\set_transient(
+			'atmosphere_oauth_resolved',
+			array(
+				'did'          => 'did:plc:test',
+				'pds_endpoint' => 'https://pds.example.com',
+				'auth_server'  => array(
+					'token_endpoint'      => 'https://auth.example.com/oauth/token',
+					'issuer_url'          => 'https://auth.example.com',
+					'revocation_endpoint' => 'https://auth.example.com/oauth/revoke',
+				),
+				'handle'       => 'alice.example.com',
+			),
+			HOUR_IN_SECONDS
+		);
+	}
+
+	/**
+	 * Arguments of the queued refresh token revocation, or null.
+	 *
+	 * @return array|null
+	 */
+	private function queued_revocation(): ?array {
+		foreach ( \_get_cron_array() as $events ) {
+			foreach ( $events['atmosphere_revoke_refresh_token'] ?? array() as $event ) {
+				return $event['args'];
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Tokens for another account than the one the flow resolved are not
+	 * stored, whether `sub` names another DID or is missing.
+	 *
+	 * @dataProvider provide_foreign_token_subjects
+	 * @covers \Atmosphere\OAuth\Client::handle_callback
+	 *
+	 * @param array $sub Token response fields naming the subject.
+	 */
+	public function test_handle_callback_rejects_tokens_for_another_account( array $sub ) {
+		$this->start_pending_connect();
+		$this->stub_response(
+			'oauth/token',
+			200,
+			array(
+				'access_token'  => 'access-token',
+				'refresh_token' => 'refresh-token',
+				'expires_in'    => 3600,
+			) + $sub
+		);
+
+		$result = Client::handle_callback( 'code-123', 'state-abc', 'https://auth.example.com' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_account_mismatch', $result->get_error_code() );
+		$this->assertFalse( \get_option( 'atmosphere_connection' ) );
+		$this->assertFalse( \get_option( 'atmosphere_identity' ) );
+
+		$queued = $this->queued_revocation();
+		$this->assertIsArray( $queued, 'The refresh token of the other account must be revoked.' );
+		$this->assertSame( 'refresh-token', Encryption::decrypt( $queued[0] ) );
+		$this->assertSame( 'https://auth.example.com/oauth/revoke', $queued[2] );
+		$this->assertSame( 'https://auth.example.com', $queued[3] );
+	}
+
+	/**
+	 * Token subjects that are not the resolved DID.
+	 *
+	 * @return array<string, array{0: array}>
+	 */
+	public static function provide_foreign_token_subjects(): array {
+		return array(
+			'another did' => array( array( 'sub' => 'did:plc:someone-else' ) ),
+			'missing sub' => array( array() ),
+			'non-string'  => array( array( 'sub' => array( 'did:plc:test' ) ) ),
+		);
+	}
+
+	/**
+	 * A callback without the resolved authorization server as `iss` stops
+	 * before the code is exchanged.
+	 *
+	 * @dataProvider provide_wrong_issuers
+	 * @covers \Atmosphere\OAuth\Client::handle_callback
+	 *
+	 * @param string $iss Issuer in the callback.
+	 */
+	public function test_handle_callback_rejects_a_wrong_issuer( string $iss ) {
+		$this->start_pending_connect();
+
+		$token_called = false;
+		\add_filter(
+			'pre_http_request',
+			static function ( $response, $args, $url ) use ( &$token_called ) {
+				if ( false !== \strpos( $url, 'oauth/token' ) ) {
+					$token_called = true;
+				}
+
+				return $response;
+			},
+			10,
+			3
+		);
+
+		$result = Client::handle_callback( 'code-123', 'state-abc', $iss );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_issuer_mismatch', $result->get_error_code() );
+		$this->assertFalse( $token_called, 'The code must not be exchanged.' );
+		$this->assertFalse( \get_option( 'atmosphere_connection' ) );
+	}
+
+	/**
+	 * Issuers that are not the resolved authorization server.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function provide_wrong_issuers(): array {
+		return array(
+			'missing'      => array( '' ),
+			'other server' => array( 'https://evil.example.com' ),
+		);
 	}
 
 	/**
@@ -594,7 +729,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 			HOUR_IN_SECONDS
 		);
 
-		$result = Client::handle_callback( 'code-123', 'state-abc' );
+		$result = Client::handle_callback( 'code-123', 'state-abc', 'https://auth.example.com' );
 
 		$this->assertWPError( $result );
 		$this->assertSame( 'atmosphere_session_malformed', $result->get_error_code() );
@@ -638,6 +773,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 						'body'     => (string) \wp_json_encode(
 							array(
 								'access_token'  => 'access-token',
+								'sub'           => 'did:plc:test',
 								'refresh_token' => 'refresh-token',
 								'expires_in'    => 3600,
 							)
@@ -651,7 +787,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 			3
 		);
 
-		$this->assertTrue( Client::handle_callback( 'code-123', 'state-abc' ) );
+		$this->assertTrue( Client::handle_callback( 'code-123', 'state-abc', 'https://auth.example.com' ) );
 		$this->assertSame( Client::legacy_client_id(), $captured_body['client_id'] );
 		$this->assertArrayNotHasKey( 'client_assertion', $captured_body );
 		$this->assertArrayNotHasKey( 'client_assertion_type', $captured_body );
@@ -710,6 +846,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 						'headers'  => new \WpOrg\Requests\Utility\CaseInsensitiveDictionary( array() ),
 						'body'     => (string) \wp_json_encode(
 							array(
+								'issuer'                 => 'https://auth.example.com',
 								'token_endpoint'         => 'https://auth.example.com/oauth/token',
 								'authorization_endpoint' => 'https://auth.example.com/oauth/authorize',
 								'pushed_authorization_request_endpoint' => 'https://auth.example.com/oauth/par',

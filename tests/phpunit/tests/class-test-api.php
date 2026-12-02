@@ -362,6 +362,7 @@ class Test_API extends \WP_UnitTestCase {
 					200,
 					array(
 						'access_token'  => 'rotated-access-token',
+						'sub'           => 'did:plc:test123',
 						'refresh_token' => 'rotated-refresh-token',
 						'expires_in'    => 3600,
 					)
@@ -415,6 +416,7 @@ class Test_API extends \WP_UnitTestCase {
 					200,
 					array(
 						'access_token'  => 'rotated-access-token',
+						'sub'           => 'did:plc:test123',
 						'refresh_token' => 'rotated-refresh-token',
 						'expires_in'    => 3600,
 					)

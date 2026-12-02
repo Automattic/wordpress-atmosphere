@@ -797,9 +797,11 @@ function is_operator_disconnected(): bool {
  *
  * Canonical values are the `Client::REAUTH_REASON_*` constants:
  * `key_changed` (encryption key material changed under the stored
- * tokens), `decrypt_failed` (tokens unreadable with an unchanged key)
- * and `client_id_changed` (the site's own client_id URL moved, so the
- * authorization server no longer recognizes the session's client). An
+ * tokens), `decrypt_failed` (tokens unreadable with an unchanged key),
+ * `client_id_changed` (the site's own client_id URL moved, so the
+ * authorization server no longer recognizes the session's client) and
+ * `account_mismatch` (a refresh returned tokens for a different
+ * account). An
  * empty string means no specific cause was recorded — legacy rows and
  * plain session expiry.
  *
@@ -834,6 +836,8 @@ function reauth_reason_lead(): string {
 			return \__( 'ATmosphere can no longer read its saved Bluesky login.', 'atmosphere' );
 		case Client::REAUTH_REASON_CLIENT_ID_CHANGED:
 			return \__( 'Your site’s address has changed, so Bluesky no longer recognizes it.', 'atmosphere' );
+		case Client::REAUTH_REASON_ACCOUNT_MISMATCH:
+			return \__( 'The server that hosts your ATmosphere account answered for a different account.', 'atmosphere' );
 		default:
 			return \__( 'Your Bluesky session has expired.', 'atmosphere' );
 	}

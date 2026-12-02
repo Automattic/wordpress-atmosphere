@@ -130,6 +130,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 			200,
 			array(
 				'access_token'  => 'new-access-token',
+				'sub'           => 'did:plc:test123',
 				'refresh_token' => 'new-refresh-token',
 				'expires_in'    => 3600,
 			)
@@ -149,6 +150,71 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Refreshed tokens for another account are not stored, and the site
+	 * needs a reconnect.
+	 */
+	public function test_refresh_rejects_tokens_for_another_account() {
+		$conn                        = \get_option( 'atmosphere_connection' );
+		$conn['revocation_endpoint'] = 'https://auth.example.com/oauth/revoke';
+		$conn['auth_server']         = 'https://auth.example.com';
+		\update_option( 'atmosphere_connection', $conn );
+
+		$this->mock_token_response(
+			200,
+			array(
+				'access_token'  => 'foreign-access-token',
+				'sub'           => 'did:plc:someone-else',
+				'refresh_token' => 'foreign-refresh-token',
+				'expires_in'    => 3600,
+			)
+		);
+
+		$result = Client::refresh();
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_needs_reauth', $result->get_error_code() );
+
+		$conn = \get_option( 'atmosphere_connection' );
+		$this->assertNotSame( 'foreign-access-token', Encryption::decrypt( (string) $conn['access_token'] ), 'The foreign access token must not be stored.' );
+		$this->assertNotSame( 'foreign-refresh-token', Encryption::decrypt( (string) $conn['refresh_token'] ), 'The foreign refresh token must not be stored.' );
+		$this->assertTrue( $conn['needs_reauth'] );
+		$this->assertSame( Client::REAUTH_REASON_ACCOUNT_MISMATCH, \Atmosphere\get_reauth_reason() );
+
+		$queued = null;
+		foreach ( \_get_cron_array() as $events ) {
+			foreach ( $events['atmosphere_revoke_refresh_token'] ?? array() as $event ) {
+				$queued = $event['args'];
+			}
+		}
+
+		$this->assertIsArray( $queued, 'The refresh token of the other account must be revoked.' );
+		$this->assertSame( 'foreign-refresh-token', Encryption::decrypt( $queued[0] ) );
+	}
+
+	/**
+	 * A refresh response without `sub` is stored and keeps the site connected.
+	 */
+	public function test_refresh_accepts_tokens_without_sub() {
+		$this->mock_token_response(
+			200,
+			array(
+				'access_token'  => 'new-access-token',
+				'refresh_token' => 'new-refresh-token',
+				'expires_in'    => 3600,
+			)
+		);
+
+		$result = Client::refresh();
+
+		$this->assertTrue( $result );
+
+		$conn = \get_option( 'atmosphere_connection' );
+		$this->assertSame( 'new-access-token', Encryption::decrypt( (string) $conn['access_token'] ) );
+		$this->assertSame( 'new-refresh-token', Encryption::decrypt( (string) $conn['refresh_token'] ) );
+		$this->assertEmpty( $conn['needs_reauth'] ?? false );
+	}
+
+	/**
 	 * Refresh requests must not follow redirects.
 	 */
 	public function test_refresh_request_disables_redirection() {
@@ -165,6 +231,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 						'body'     => (string) \wp_json_encode(
 							array(
 								'access_token'  => 'new-access-token',
+								'sub'           => 'did:plc:test123',
 								'refresh_token' => 'new-refresh-token',
 								'expires_in'    => 3600,
 							)
@@ -205,6 +272,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 						'body'     => (string) \wp_json_encode(
 							array(
 								'access_token'  => 'new-access-token',
+								'sub'           => 'did:plc:test123',
 								'refresh_token' => 'new-refresh-token',
 								'expires_in'    => 3600,
 							)
@@ -232,6 +300,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 			200,
 			array(
 				'access_token'  => 'new-access-token',
+				'sub'           => 'did:plc:test123',
 				'refresh_token' => 'new-refresh-token',
 				'expires_in'    => 3600,
 			)
@@ -256,6 +325,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 			200,
 			array(
 				'access_token'  => 'new-access-token',
+				'sub'           => 'did:plc:test123',
 				'refresh_token' => 'new-refresh-token',
 				'expires_in'    => 3600,
 			)
@@ -766,6 +836,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 			200,
 			array(
 				'access_token'  => 'fresh-token',
+				'sub'           => 'did:plc:test123',
 				'refresh_token' => 'fresh-refresh',
 				'expires_in'    => 3600,
 			)
@@ -886,6 +957,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 			200,
 			array(
 				'access_token'  => 'after-steal',
+				'sub'           => 'did:plc:test123',
 				'refresh_token' => 'after-steal-refresh',
 				'expires_in'    => 3600,
 			)
@@ -1182,6 +1254,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 			200,
 			array(
 				'access_token'  => 'new-access-token',
+				'sub'           => 'did:plc:test123',
 				'refresh_token' => 'new-refresh-token',
 				'expires_in'    => 3600,
 			)
@@ -1248,6 +1321,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 			200,
 			array(
 				'access_token'  => 'old-session-access-token',
+				'sub'           => 'did:plc:test123',
 				'refresh_token' => 'old-session-refresh-token',
 				'expires_in'    => 3600,
 			)
@@ -1416,6 +1490,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 			200,
 			array(
 				'access_token'  => 'new-access-token',
+				'sub'           => 'did:plc:test123',
 				'refresh_token' => 'new-refresh-token',
 				'expires_in'    => 3600,
 			)
@@ -1516,6 +1591,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 			200,
 			array(
 				'access_token'  => 'new-access-token',
+				'sub'           => 'did:plc:test123',
 				'refresh_token' => 'new-refresh-token',
 				'expires_in'    => 3600,
 			)
@@ -1815,6 +1891,7 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 			200,
 			array(
 				'access_token'  => 'new-access-token',
+				'sub'           => 'did:plc:test123',
 				'refresh_token' => 'new-refresh-token',
 				'expires_in'    => 3600,
 			)
