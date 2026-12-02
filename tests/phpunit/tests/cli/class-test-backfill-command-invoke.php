@@ -575,7 +575,7 @@ class Test_Backfill_Command_Invoke extends \WP_UnitTestCase {
 		);
 
 		$warnings = \implode( "\n", \WP_CLI::messages( 'warning' ) );
-		$this->assertStringContainsString( 'no publication record to update', $warnings );
+		$this->assertStringContainsString( 'no Bluesky post to update', $warnings );
 
 		$successes = \implode( "\n", \WP_CLI::messages( 'success' ) );
 		$this->assertStringContainsString( '1 skipped', $successes );
