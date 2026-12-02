@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.2] - 2026-12-02
+### Security
+- Connecting your account now stops with an error when you sign in with a different account than the one you entered, instead of connecting the wrong one. [#377]
+- Error messages from Bluesky servers are now shown as plain text on the settings page, so a server can no longer place markup or scripts in them. [#373]
+- Only regular comments are shared to Bluesky as replies. Private notes in the editor and other special comment types, like order notes, are no longer shared. [#376]
+- Replies imported from Bluesky are now checked by your anti-spam plugin, like Akismet, and their links are marked as user content (nofollow). [#378]
+- The custom Bluesky text and sharing settings of a post are now only visible to people who can edit the post, also on password-protected posts. [#374]
+- With the Markdown content format, content that is hidden on your site, like shortcode content for members, is no longer published. [#375]
+
+### Fixed
+- New likes, reposts and replies from Bluesky no longer stop arriving for hours or days when someone removes their latest like or reply. [#379]
+
 ## [2.6.1] - 2026-11-18
 ### Changed
 - Site Health now explains what sites behind Cloudflare need to change so Bluesky can reach them, because Cloudflare's bot protection can block Bluesky while the site's own check still passes. [#351]
@@ -248,6 +260,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Remove a comment reply from Bluesky if the comment was deleted or unapproved while it was being published, instead of leaving an orphan reply behind. [#32]
 - Short posts under the long-form teaser-thread strategy no longer ship a redundant "continue reading" reply when the entire body already fits in a single Bluesky post. The link-back is preserved as a card on the same post. [#51]
 
+[2.6.2]: https://github.com/Automattic/wordpress-atmosphere/compare/2.6.1...2.6.2
 [2.6.1]: https://github.com/Automattic/wordpress-atmosphere/compare/2.6.0...2.6.1
 [2.6.0]: https://github.com/Automattic/wordpress-atmosphere/compare/2.5.0...2.6.0
 [2.5.0]: https://github.com/Automattic/wordpress-atmosphere/compare/2.4.2...2.5.0
