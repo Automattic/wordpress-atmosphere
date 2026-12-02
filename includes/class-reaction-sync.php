@@ -202,11 +202,13 @@ class Reaction_Sync {
 	private const MAX_PAGINATION_FAILURES = 3;
 
 	/**
-	 * Continuation runs per pass before the watermark counts as gone.
+	 * Runs per pass, the first one included, before the watermark counts as gone.
 	 *
 	 * The walk stops on the exact watermark URI. When that record is
 	 * deleted (an unliked post, a blocked account), the URI never comes
-	 * back and the walk would page through the whole history.
+	 * back and the walk would page through the whole history. A pass that
+	 * gives up in phase 1 still gets its phase 2 replay, which gives up
+	 * after the same number of runs.
 	 *
 	 * @var int
 	 */
@@ -1068,8 +1070,9 @@ class Reaction_Sync {
 		 * from it next time. Advancing the watermark here used to strand every
 		 * item beyond page five permanently.
 		 *
-		 * After MAX_CONTINUATION_RUNS runs the watermark counts as gone, and
-		 * the newest item seen becomes the new watermark below.
+		 * After MAX_CONTINUATION_RUNS runs the watermark counts as gone: phase 1
+		 * moves on to its replay, and phase 2 makes the newest item seen the
+		 * new watermark below.
 		 */
 		$runs = ( $resuming ? $state['runs'] : 0 ) + 1;
 
@@ -1099,7 +1102,7 @@ class Reaction_Sync {
 		 * the completed range once; dedup makes successful items cheap, while
 		 * previously-unresolved children now find their parents.
 		 */
-		if ( $complete && $resuming && 1 === $phase ) {
+		if ( $resuming && 1 === $phase ) {
 			self::save_pagination_state(
 				$option_key,
 				array(

@@ -2639,12 +2639,22 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 		$this->assertSame( array( null, '1', '2', '3', '4', '5', '6', '7', '8', '9' ), $fetched );
 		$this->assertSame( 'at://a/deleted-like', \get_option( $option_key ) );
 
-		// Run 3 ends the walk and keeps the newest item as the new watermark.
+		// Run 3 ends phase 1 and still schedules the phase 2 replay.
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->assertSame( 'at://a/deleted-like', \get_option( $option_key ) );
+		$this->assertSame( 2, \get_option( 'atmosphere_reaction_sync_pagination' )[ $option_key ]['phase'] );
+
+		// Runs 4 to 6 replay from the newest page, then give up as well.
+		$fetched = array();
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->assertSame( null, $fetched[0] );
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->assertSame( 'at://a/deleted-like', \get_option( $option_key ) );
 		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
 		$this->assertSame( $head, \get_option( $option_key ) );
 		$this->assertFalse( \get_option( 'atmosphere_reaction_sync_pagination', false ) );
 
-		// Run 4 starts from the newest page and imports the new like.
+		// Run 7 starts from the newest page and imports the new like.
 		$head    = 'at://a/new-like';
 		$fetched = array();
 		$seen    = array();
@@ -2695,8 +2705,8 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 
 		$this->invoke_paginate( $fetch, 'items', $option_key, static function () {} );
 		$this->invoke_paginate( $fetch, 'items', $option_key, static function () {} );
-		$this->assertSame( 'at://a/head', \get_option( $option_key ) );
-		$this->assertFalse( \get_option( 'atmosphere_reaction_sync_pagination', false ) );
+		$this->assertSame( 'at://a/deleted-like', \get_option( $option_key ) );
+		$this->assertSame( 2, \get_option( 'atmosphere_reaction_sync_pagination' )[ $option_key ]['phase'] );
 	}
 
 	/**
