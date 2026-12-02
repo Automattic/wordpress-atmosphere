@@ -335,6 +335,19 @@ class Client {
 	 * @return string|\WP_Error Authorization URL or error.
 	 */
 	public static function authorize( string $handle, string $origin = 'settings' ): string|\WP_Error {
+		$result = self::start_authorization( $handle, $origin );
+
+		return \is_wp_error( $result ) ? self::explain_connect_error( $result, $handle ) : $result;
+	}
+
+	/**
+	 * Resolve the handle and build the authorization URL, see {@see self::authorize()}.
+	 *
+	 * @param string $handle AT Protocol handle.
+	 * @param string $origin `settings` or `connectors`.
+	 * @return string|\WP_Error Authorization URL or error.
+	 */
+	private static function start_authorization( string $handle, string $origin ): string|\WP_Error {
 		/*
 		 * Rate-limit AFTER a successful `Resolver::resolve()`, not
 		 * before. The earlier ordering charged the per-user bucket on
@@ -597,6 +610,20 @@ class Client {
 	 * @return true|\WP_Error
 	 */
 	public static function handle_callback( string $code, string $state, string $iss = '' ): true|\WP_Error {
+		$result = self::finish_authorization( $code, $state, $iss );
+
+		return \is_wp_error( $result ) ? self::explain_connect_error( $result ) : $result;
+	}
+
+	/**
+	 * Exchange the code for tokens, see {@see self::handle_callback()}.
+	 *
+	 * @param string $code  Authorization code.
+	 * @param string $state CSRF state from query string.
+	 * @param string $iss   Issuer from query string; must match the resolved authorization server.
+	 * @return true|\WP_Error
+	 */
+	private static function finish_authorization( string $code, string $state, string $iss = '' ): true|\WP_Error {
 		$rate_limit = self::rate_limit_check();
 		if ( \is_wp_error( $rate_limit ) ) {
 			return $rate_limit;
@@ -2791,6 +2818,77 @@ class Client {
 	 * @var int
 	 */
 	private const RATE_LIMIT_WINDOW = 900;
+
+	/**
+	 * Explain a connect error in words the person connecting can act on.
+	 *
+	 * The settings page, the Connectors card and the callback notice all
+	 * show what `authorize()` and `handle_callback()` return, so the
+	 * wording is decided here once. The resolver and session messages name
+	 * DIDs, PDS documents and OAuth state; they stay behind "Details:" for
+	 * support threads. Errors not listed keep their message: rate limits,
+	 * and PAR or token errors that carry the server's own text.
+	 *
+	 * @param \WP_Error $error  The error from the flow.
+	 * @param string    $handle The handle being connected, if known.
+	 * @return \WP_Error Same code and data, with the explained message.
+	 */
+	private static function explain_connect_error( \WP_Error $error, string $handle = '' ): \WP_Error {
+		switch ( $error->get_error_code() ) {
+			case 'atmosphere_invalid_handle':
+				$message = \__( 'Enter your full ATmosphere handle, like name.bsky.social.', 'atmosphere' );
+				break;
+
+			case 'atmosphere_resolve_handle':
+				$message = \sprintf(
+					/* translators: %s: the handle entered to connect, without the leading @. */
+					\__( 'No ATmosphere account was found for @%s. Check the spelling. If you use your own domain as your handle, check that its DNS record or verification file is still in place.', 'atmosphere' ),
+					$handle
+				);
+				break;
+
+			case 'atmosphere_invalid_did':
+			case 'atmosphere_unsupported_did':
+			case 'atmosphere_invalid_did_doc':
+			case 'atmosphere_no_pds':
+			case 'atmosphere_unsafe_pds':
+			case 'atmosphere_no_auth_server':
+			case 'atmosphere_unsafe_auth_server':
+			case 'atmosphere_incomplete_auth_meta':
+			case 'atmosphere_unsafe_token_endpoint':
+			case 'atmosphere_unsafe_auth_endpoint':
+			case 'atmosphere_unsafe_par_endpoint':
+			case 'atmosphere_upstream_error':
+				$message = \__( 'The server that hosts this account sent an answer ATmosphere cannot use. If you run your own server, check its sign-in setup.', 'atmosphere' );
+				break;
+
+			case 'atmosphere_upstream_rate_limited':
+				$message = \__( 'The server that hosts this account is busy. Please try again in a few minutes.', 'atmosphere' );
+				break;
+
+			case 'atmosphere_state':
+			case 'atmosphere_expired':
+			case 'atmosphere_legacy_session':
+			case 'atmosphere_decrypt':
+			case 'atmosphere_session_malformed':
+				$message = \__( 'The connection attempt expired or was started in another tab. Please connect again.', 'atmosphere' );
+				break;
+
+			default:
+				return $error;
+		}
+
+		return new \WP_Error(
+			$error->get_error_code(),
+			\sprintf(
+				/* translators: 1: what went wrong, in plain words; 2: the technical error message. */
+				\__( '%1$s Details: %2$s', 'atmosphere' ),
+				$message,
+				$error->get_error_message()
+			),
+			$error->get_error_data()
+		);
+	}
 
 	/**
 	 * Throttle OAuth start and callback per WordPress user.

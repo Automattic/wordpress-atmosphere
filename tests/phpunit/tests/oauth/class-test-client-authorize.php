@@ -870,4 +870,66 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 			3
 		);
 	}
+
+	/**
+	 * A handle that is not a handle gets plain advice, with the resolver's
+	 * own message kept behind "Details:".
+	 */
+	public function test_authorize_explains_an_invalid_handle() {
+		$result = Client::authorize( 'not a handle' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_invalid_handle', $result->get_error_code() );
+		$this->assertStringStartsWith( 'Enter your full ATmosphere handle, like name.bsky.social.', $result->get_error_message() );
+		$this->assertStringContainsString( 'Details: Handle is not a valid DNS-style identifier.', $result->get_error_message() );
+	}
+
+	/**
+	 * A handle that resolves to no account names the handle and says what
+	 * to check.
+	 */
+	public function test_authorize_explains_a_handle_that_was_not_found() {
+		$this->stub_response( '/.well-known/atproto-did', 404, 'Not Found' );
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_resolve_handle', $result->get_error_code() );
+		$this->assertStringContainsString( 'No ATmosphere account was found for @alice.atmosphere-test.io.', $result->get_error_message() );
+		$this->assertStringContainsString( 'Details:', $result->get_error_message() );
+	}
+
+	/**
+	 * A DID document without a PDS is the account's server answering
+	 * wrongly, not something the person connecting can fix.
+	 */
+	public function test_authorize_explains_a_server_that_answers_wrongly() {
+		$this->stub_response( '/.well-known/atproto-did', 200, 'did:plc:test' );
+		$this->stub_response(
+			'plc.directory/did:plc:test',
+			200,
+			array(
+				'id'      => 'did:plc:test',
+				'service' => array(),
+			)
+		);
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_no_pds', $result->get_error_code() );
+		$this->assertStringStartsWith( 'The server that hosts this account sent an answer ATmosphere cannot use.', $result->get_error_message() );
+	}
+
+	/**
+	 * A callback without its flow (expired, or started in another tab)
+	 * asks to connect again instead of naming the OAuth state.
+	 */
+	public function test_handle_callback_explains_a_lost_connect_attempt() {
+		$result = Client::handle_callback( 'code-123', 'state-abc' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_state', $result->get_error_code() );
+		$this->assertStringStartsWith( 'The connection attempt expired or was started in another tab. Please connect again.', $result->get_error_message() );
+	}
 }
