@@ -202,6 +202,17 @@ class Reaction_Sync {
 	private const MAX_PAGINATION_FAILURES = 3;
 
 	/**
+	 * Continuation runs per pass before the watermark counts as gone.
+	 *
+	 * The walk stops on the exact watermark URI. When that record is
+	 * deleted (an unliked post, a blocked account), the URI never comes
+	 * back and the walk would page through the whole history.
+	 *
+	 * @var int
+	 */
+	private const MAX_CONTINUATION_RUNS = 3;
+
+	/**
 	 * Cross-process lock shared by reaction sync and reply backfills.
 	 *
 	 * @var Lock|null
@@ -1056,19 +1067,29 @@ class Reaction_Sync {
 		 * to reach that watermark, persist the response cursor and continue
 		 * from it next time. Advancing the watermark here used to strand every
 		 * item beyond page five permanently.
+		 *
+		 * After MAX_CONTINUATION_RUNS runs the watermark counts as gone, and
+		 * the newest item seen becomes the new watermark below.
 		 */
+		$runs = ( $resuming ? $state['runs'] : 0 ) + 1;
+
 		if ( ! $complete && $cursor && $last_seen ) {
-			self::save_pagination_state(
-				$option_key,
-				array(
-					'cursor'    => $cursor,
-					'newest'    => (string) $newest,
-					'last_seen' => $last_seen,
-					'phase'     => $phase,
-					'failures'  => 0,
-				)
-			);
-			return;
+			if ( $runs < self::MAX_CONTINUATION_RUNS ) {
+				self::save_pagination_state(
+					$option_key,
+					array(
+						'cursor'    => $cursor,
+						'newest'    => (string) $newest,
+						'last_seen' => $last_seen,
+						'phase'     => $phase,
+						'failures'  => 0,
+						'runs'      => $runs,
+					)
+				);
+				return;
+			}
+
+			debug_log( \sprintf( 'reaction sync (%s) did not find its watermark within %d runs and starts from the newest item', $option_key, $runs ) );
 		}
 
 		/*
@@ -1078,7 +1099,7 @@ class Reaction_Sync {
 		 * the completed range once; dedup makes successful items cheap, while
 		 * previously-unresolved children now find their parents.
 		 */
-		if ( $resuming && 1 === $phase ) {
+		if ( $complete && $resuming && 1 === $phase ) {
 			self::save_pagination_state(
 				$option_key,
 				array(
@@ -1087,6 +1108,7 @@ class Reaction_Sync {
 					'last_seen' => $last_seen,
 					'phase'     => 2,
 					'failures'  => 0,
+					'runs'      => 0,
 				)
 			);
 			return;
@@ -1103,7 +1125,7 @@ class Reaction_Sync {
 	 * Read and validate one stream's saved pagination state.
 	 *
 	 * @param string $option_key Stream watermark option name.
-	 * @return array{cursor: string, newest: string, last_seen: string, phase: int, failures: int}|array{}
+	 * @return array{cursor: string, newest: string, last_seen: string, phase: int, failures: int, runs: int}|array{}
 	 */
 	private static function get_pagination_state( string $option_key ): array {
 		$states = \get_option( self::OPTION_PAGINATION_STATE, array() );
@@ -1124,12 +1146,14 @@ class Reaction_Sync {
 		$state    = \is_array( $states[ $option_key ] ) ? $states[ $option_key ] : array();
 		$phase    = (int) ( $state['phase'] ?? 0 );
 		$failures = (int) ( $state['failures'] ?? 0 );
+		$runs     = (int) ( $state['runs'] ?? 0 );
 
 		if ( ! \is_string( $state['cursor'] ?? null )
 			|| ! \is_string( $state['newest'] ?? null )
 			|| ! \is_string( $state['last_seen'] ?? null )
 			|| ! \in_array( $phase, array( 1, 2 ), true )
 			|| 0 > $failures
+			|| 0 > $runs
 			|| get_did() !== (string) ( $state['did'] ?? '' )
 		) {
 			self::delete_pagination_state( $option_key );
@@ -1142,6 +1166,7 @@ class Reaction_Sync {
 			'last_seen' => $state['last_seen'],
 			'phase'     => $phase,
 			'failures'  => $failures,
+			'runs'      => $runs,
 		);
 	}
 

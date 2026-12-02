@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+New likes, reposts and replies from Bluesky no longer stop arriving for hours or days when someone removes their latest like or reply.

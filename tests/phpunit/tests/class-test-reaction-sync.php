@@ -2606,6 +2606,100 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A watermark whose record was deleted never shows up again. The walk
+	 * must end after MAX_CONTINUATION_RUNS runs instead of paging through
+	 * the whole history, and the next run must start from the newest page.
+	 */
+	public function test_paginate_gives_up_on_a_watermark_that_never_returns() {
+		$option_key = 'atmosphere_test_paginate_gone';
+
+		\update_option( $option_key, 'at://a/deleted-like', false );
+
+		$head    = 'at://a/head';
+		$fetched = array();
+		$fetch   = static function ( ?string $cursor ) use ( &$head, &$fetched ) {
+			$fetched[] = $cursor;
+			$page      = null === $cursor ? 0 : (int) $cursor;
+			$first     = 0 === $page ? $head : 'at://a/old-' . $page;
+
+			return array(
+				'items'  => array( array( 'uri' => $first ) ),
+				'cursor' => (string) ( $page + 1 ),
+			);
+		};
+
+		$seen    = array();
+		$process = static function ( array $item ) use ( &$seen ) {
+			$seen[] = $item['uri'];
+		};
+
+		// Runs 1 and 2 continue older and never look at the newest page again.
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->assertSame( array( null, '1', '2', '3', '4', '5', '6', '7', '8', '9' ), $fetched );
+		$this->assertSame( 'at://a/deleted-like', \get_option( $option_key ) );
+
+		// Run 3 ends the walk and keeps the newest item as the new watermark.
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->assertSame( $head, \get_option( $option_key ) );
+		$this->assertFalse( \get_option( 'atmosphere_reaction_sync_pagination', false ) );
+
+		// Run 4 starts from the newest page and imports the new like.
+		$head    = 'at://a/new-like';
+		$fetched = array();
+		$seen    = array();
+		$this->invoke_paginate(
+			static fn( ?string $cursor ) => null === $cursor
+				? array(
+					'items'  => array( array( 'uri' => $head ), array( 'uri' => 'at://a/head' ) ),
+					'cursor' => '1',
+				)
+				: array( 'items' => array() ),
+			'items',
+			$option_key,
+			$process
+		);
+		$this->assertContains( 'at://a/new-like', $seen );
+		$this->assertSame( 'at://a/new-like', \get_option( $option_key ) );
+	}
+
+	/**
+	 * A continuation saved before the run count existed counts as zero runs.
+	 */
+	public function test_paginate_counts_runs_of_a_continuation_without_a_count() {
+		$option_key = 'atmosphere_test_paginate_legacy';
+
+		\update_option( $option_key, 'at://a/deleted-like', false );
+		\update_option(
+			'atmosphere_reaction_sync_pagination',
+			array(
+				$option_key => array(
+					'did'       => '',
+					'cursor'    => '100',
+					'newest'    => 'at://a/head',
+					'last_seen' => 'at://a/deleted-like',
+					'phase'     => 1,
+					'failures'  => 0,
+				),
+			),
+			false
+		);
+
+		$fetch = static fn( ?string $cursor ) => array(
+			'items'  => array( array( 'uri' => 'at://a/old-' . $cursor ) ),
+			'cursor' => (string) ( (int) $cursor + 1 ),
+		);
+
+		$this->invoke_paginate( $fetch, 'items', $option_key, static function () {} );
+		$this->assertSame( 1, \get_option( 'atmosphere_reaction_sync_pagination' )[ $option_key ]['runs'] );
+
+		$this->invoke_paginate( $fetch, 'items', $option_key, static function () {} );
+		$this->invoke_paginate( $fetch, 'items', $option_key, static function () {} );
+		$this->assertSame( 'at://a/head', \get_option( $option_key ) );
+		$this->assertFalse( \get_option( 'atmosphere_reaction_sync_pagination', false ) );
+	}
+
+	/**
 	 * Switching the connected account clears repository-specific watermarks.
 	 */
 	public function test_prepare_account_state_clears_previous_did_watermarks() {
