@@ -1480,9 +1480,13 @@ class Client {
 		 * Refreshed tokens must still belong to the connected account. A
 		 * mismatch is permanent: the rotated refresh token is spent, so the
 		 * site needs a reconnect, the same as a revoked session.
+		 *
+		 * A response without `sub` is accepted. It comes from the server
+		 * that issued the earlier tokens, and rejecting it would disconnect
+		 * every site whose server leaves `sub` out.
 		 */
-		$sub = $data['sub'] ?? '';
-		if ( ! \is_string( $sub ) || ! \hash_equals( (string) ( $conn['did'] ?? '' ), $sub ) ) {
+		$sub = $data['sub'] ?? null;
+		if ( null !== $sub && ( ! \is_string( $sub ) || ! \hash_equals( (string) ( $conn['did'] ?? '' ), $sub ) ) ) {
 			self::mark_needs_reauth( $conn, 'refresh_token' );
 			debug_log( 'refresh rejected: token response is for a different account' );
 

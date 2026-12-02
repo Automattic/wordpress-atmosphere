@@ -176,6 +176,29 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A refresh response without `sub` is stored and keeps the site connected.
+	 */
+	public function test_refresh_accepts_tokens_without_sub() {
+		$this->mock_token_response(
+			200,
+			array(
+				'access_token'  => 'new-access-token',
+				'refresh_token' => 'new-refresh-token',
+				'expires_in'    => 3600,
+			)
+		);
+
+		$result = Client::refresh();
+
+		$this->assertTrue( $result );
+
+		$conn = \get_option( 'atmosphere_connection' );
+		$this->assertSame( 'new-access-token', Encryption::decrypt( (string) $conn['access_token'] ) );
+		$this->assertSame( 'new-refresh-token', Encryption::decrypt( (string) $conn['refresh_token'] ) );
+		$this->assertEmpty( $conn['needs_reauth'] ?? false );
+	}
+
+	/**
 	 * Refresh requests must not follow redirects.
 	 */
 	public function test_refresh_request_disables_redirection() {
