@@ -1224,7 +1224,6 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 			'atmosphere_not_published',
 			'atmosphere_comment_publishing_disabled',
 			'atmosphere_did_mismatch',
-			'atmosphere_client_configuration',
 			'atmosphere_dpop_keygen_failed',
 			// The account's server's own text.
 			'atmosphere_pds',
@@ -1289,5 +1288,26 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 			)
 		);
 		$this->assertLessThanOrEqual( 300, \mb_strlen( $long ), 'The whole text fits what record_publish_error() stores.' );
+	}
+
+	/**
+	 * A share during the refresh hold gets the advice for the failure that
+	 * caused the hold, not a "try again" that waiting won't make true.
+	 */
+	public function test_refresh_hold_explains_its_cause() {
+		$explain = new \ReflectionMethod( Atmosphere::class, 'explain_publish_error' );
+
+		$hold = static fn( $cause ) => new \WP_Error( 'atmosphere_refresh_on_hold', 'technical', array( 'cause' => $cause ) );
+
+		$this->assertSame(
+			'ATmosphere could not use its signing key. Disconnect and connect again to create a new one.',
+			$explain->invoke( null, $hold( 'atmosphere_client_authentication_key' ) )
+		);
+		$this->assertStringStartsWith( 'Your account’s server rejected this site’s login setup.', $explain->invoke( null, $hold( 'atmosphere_client_configuration' ) ) );
+		$this->assertStringStartsWith( 'ATmosphere could not sign in', $explain->invoke( null, $hold( 'atmosphere_client_authentication' ) ) );
+
+		// An unknown or missing cause falls back to the general text.
+		$this->assertSame( 'The login to your ATmosphere account could not be renewed just now.', $explain->invoke( null, $hold( 'atmosphere_something_else' ) ) );
+		$this->assertSame( 'The login to your ATmosphere account could not be renewed just now.', $explain->invoke( null, new \WP_Error( 'atmosphere_refresh_on_hold', 'technical' ) ) );
 	}
 }

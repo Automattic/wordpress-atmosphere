@@ -3347,13 +3347,34 @@ class Atmosphere {
 			case 'atmosphere_missing_tid':
 				return \__( 'ATmosphere’s saved record of this post is incomplete.', 'atmosphere' );
 
+			case 'atmosphere_refresh_on_hold':
+				/*
+				 * The hold follows a failure that waiting won't fix, and
+				 * carries its code as `cause` (see `Client::REFRESH_HOLD_CODES`).
+				 * That failure's advice is what helps, so explain the cause.
+				 */
+				$data  = $error->get_error_data();
+				$cause = \is_array( $data ) ? (string) ( $data['cause'] ?? '' ) : '';
+
+				if ( '' !== $cause && 'atmosphere_refresh_on_hold' !== $cause ) {
+					$explained = self::explain_publish_error( new \WP_Error( $cause, '' ) );
+
+					if ( '' !== $explained ) {
+						return $explained;
+					}
+				}
+
+				return \__( 'The login to your ATmosphere account could not be renewed just now.', 'atmosphere' );
+
 			case 'atmosphere_refresh':
 			case 'atmosphere_refresh_locked':
 			case 'atmosphere_refresh_lock_expiring':
-			case 'atmosphere_refresh_on_hold':
 			case 'atmosphere_disconnected_mid_refresh':
 			case 'atmosphere_no_refresh':
 				return \__( 'The login to your ATmosphere account could not be renewed just now.', 'atmosphere' );
+
+			case 'atmosphere_client_configuration':
+				return \__( 'Your account’s server rejected this site’s login setup. Site Health shows what to do.', 'atmosphere' );
 
 			case 'atmosphere_client_authentication':
 				return \__( 'ATmosphere could not sign in to your ATmosphere account. Site Health shows what to do.', 'atmosphere' );
