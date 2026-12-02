@@ -916,6 +916,8 @@ class Health_Check {
 				return \__( 'Needs reconnect (saved login unreadable)', 'atmosphere' );
 			case Client::REAUTH_REASON_CLIENT_ID_CHANGED:
 				return \__( 'Needs reconnect (site address changed)', 'atmosphere' );
+			case Client::REAUTH_REASON_ACCOUNT_MISMATCH:
+				return \__( 'Needs reconnect (server answered for a different account)', 'atmosphere' );
 			default:
 				return \__( 'Needs reconnect (session expired)', 'atmosphere' );
 		}

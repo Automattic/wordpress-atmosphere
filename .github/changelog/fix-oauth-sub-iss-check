@@ -1,4 +1,4 @@
 Significance: patch
 Type: security
 
-Connecting to Bluesky now stops with an error when you sign in with a different account than the one you entered, instead of connecting the wrong account.
+Connecting your account now stops with an error when you sign in with a different account than the one you entered, instead of connecting the wrong one.

@@ -551,13 +551,29 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 				'did'          => 'did:plc:test',
 				'pds_endpoint' => 'https://pds.example.com',
 				'auth_server'  => array(
-					'token_endpoint' => 'https://auth.example.com/oauth/token',
-					'issuer_url'     => 'https://auth.example.com',
+					'token_endpoint'      => 'https://auth.example.com/oauth/token',
+					'issuer_url'          => 'https://auth.example.com',
+					'revocation_endpoint' => 'https://auth.example.com/oauth/revoke',
 				),
 				'handle'       => 'alice.example.com',
 			),
 			HOUR_IN_SECONDS
 		);
+	}
+
+	/**
+	 * Arguments of the queued refresh token revocation, or null.
+	 *
+	 * @return array|null
+	 */
+	private function queued_revocation(): ?array {
+		foreach ( \_get_cron_array() as $events ) {
+			foreach ( $events['atmosphere_revoke_refresh_token'] ?? array() as $event ) {
+				return $event['args'];
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -587,6 +603,12 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 		$this->assertSame( 'atmosphere_account_mismatch', $result->get_error_code() );
 		$this->assertFalse( \get_option( 'atmosphere_connection' ) );
 		$this->assertFalse( \get_option( 'atmosphere_identity' ) );
+
+		$queued = $this->queued_revocation();
+		$this->assertIsArray( $queued, 'The refresh token of the other account must be revoked.' );
+		$this->assertSame( 'refresh-token', Encryption::decrypt( $queued[0] ) );
+		$this->assertSame( 'https://auth.example.com/oauth/revoke', $queued[2] );
+		$this->assertSame( 'https://auth.example.com', $queued[3] );
 	}
 
 	/**

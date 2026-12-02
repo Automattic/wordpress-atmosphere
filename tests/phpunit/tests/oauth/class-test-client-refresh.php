@@ -154,6 +154,11 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 	 * needs a reconnect.
 	 */
 	public function test_refresh_rejects_tokens_for_another_account() {
+		$conn                        = \get_option( 'atmosphere_connection' );
+		$conn['revocation_endpoint'] = 'https://auth.example.com/oauth/revoke';
+		$conn['auth_server']         = 'https://auth.example.com';
+		\update_option( 'atmosphere_connection', $conn );
+
 		$this->mock_token_response(
 			200,
 			array(
@@ -173,6 +178,17 @@ class Test_Client_Refresh extends WP_UnitTestCase {
 		$this->assertNotSame( 'foreign-access-token', Encryption::decrypt( (string) $conn['access_token'] ), 'The foreign access token must not be stored.' );
 		$this->assertNotSame( 'foreign-refresh-token', Encryption::decrypt( (string) $conn['refresh_token'] ), 'The foreign refresh token must not be stored.' );
 		$this->assertTrue( $conn['needs_reauth'] );
+		$this->assertSame( Client::REAUTH_REASON_ACCOUNT_MISMATCH, \Atmosphere\get_reauth_reason() );
+
+		$queued = null;
+		foreach ( \_get_cron_array() as $events ) {
+			foreach ( $events['atmosphere_revoke_refresh_token'] ?? array() as $event ) {
+				$queued = $event['args'];
+			}
+		}
+
+		$this->assertIsArray( $queued, 'The refresh token of the other account must be revoked.' );
+		$this->assertSame( 'foreign-refresh-token', Encryption::decrypt( $queued[0] ) );
 	}
 
 	/**

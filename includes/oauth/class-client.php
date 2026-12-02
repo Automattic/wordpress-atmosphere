@@ -194,6 +194,16 @@ class Client {
 	public const REAUTH_REASON_CLIENT_ID_CHANGED = 'client_id_changed';
 
 	/**
+	 * Reauth reason: a refresh returned tokens for a different account
+	 * than the connected one.
+	 *
+	 * @since unreleased
+	 *
+	 * @var string
+	 */
+	public const REAUTH_REASON_ACCOUNT_MISMATCH = 'account_mismatch';
+
+	/**
 	 * Transient that pauses refresh attempts after a failure that will not
 	 * clear on its own.
 	 *
@@ -652,7 +662,7 @@ class Client {
 		if ( '' === $iss || ! \hash_equals( (string) $issuer, $iss ) ) {
 			return new \WP_Error(
 				'atmosphere_issuer_mismatch',
-				\__( 'Bluesky sign-in could not be confirmed. Please connect again.', 'atmosphere' )
+				\__( 'The sign-in to your ATmosphere account could not be confirmed. Please connect again.', 'atmosphere' )
 			);
 		}
 
@@ -780,15 +790,29 @@ class Client {
 		/*
 		 * The tokens must belong to the account the flow resolved. Someone can
 		 * sign in with a different account on the consent screen, and a handle
-		 * can name a PDS the account does not own. Nothing is stored then.
+		 * can name a PDS the account does not own. Nothing is stored then,
+		 * and the refresh token is revoked so the other account keeps no
+		 * grant for this site.
 		 */
 		$sub = $data['sub'] ?? '';
 		if ( ! \is_string( $sub ) || ! \hash_equals( (string) $resolved['did'], $sub ) ) {
+			if ( ! empty( $data['refresh_token'] ) && \is_string( $data['refresh_token'] ) ) {
+				self::schedule_revocation(
+					array(
+						'dpop_jwk'            => Encryption::encrypt( (string) \wp_json_encode( $dpop_jwk ) ),
+						'revocation_endpoint' => (string) ( $resolved['auth_server']['revocation_endpoint'] ?? '' ),
+						'auth_server'         => (string) $issuer,
+						'client_id'           => $confidential ? $client_id : '',
+					),
+					Encryption::encrypt( $data['refresh_token'] )
+				);
+			}
+
 			return new \WP_Error(
 				'atmosphere_account_mismatch',
 				\sprintf(
-					/* translators: %s: the Bluesky handle entered to connect, without the leading @. */
-					\__( 'You entered @%1$s, but signed in with a different Bluesky account. Sign in as @%1$s, or enter the handle of the account you want to connect.', 'atmosphere' ),
+					/* translators: %1$s: the handle entered to connect, without the leading @. */
+					\__( 'You entered @%1$s, but signed in with a different ATmosphere account. Sign in as @%1$s, or enter the handle of the account you want to connect.', 'atmosphere' ),
 					(string) $resolved['handle']
 				)
 			);
@@ -1479,7 +1503,8 @@ class Client {
 		/*
 		 * Refreshed tokens must still belong to the connected account. A
 		 * mismatch is permanent: the rotated refresh token is spent, so the
-		 * site needs a reconnect, the same as a revoked session.
+		 * site needs a reconnect, the same as a revoked session. The new
+		 * refresh token belongs to the other account, so it is revoked.
 		 *
 		 * A response without `sub` is accepted. It comes from the server
 		 * that issued the earlier tokens, and rejecting it would disconnect
@@ -1487,12 +1512,16 @@ class Client {
 		 */
 		$sub = $data['sub'] ?? null;
 		if ( null !== $sub && ( ! \is_string( $sub ) || ! \hash_equals( (string) ( $conn['did'] ?? '' ), $sub ) ) ) {
-			self::mark_needs_reauth( $conn, 'refresh_token' );
+			self::mark_needs_reauth( $conn, 'refresh_token', self::REAUTH_REASON_ACCOUNT_MISMATCH );
 			debug_log( 'refresh rejected: token response is for a different account' );
+
+			if ( ! empty( $data['refresh_token'] ) && \is_string( $data['refresh_token'] ) ) {
+				self::schedule_revocation( $conn, Encryption::encrypt( $data['refresh_token'] ) );
+			}
 
 			return new \WP_Error(
 				'atmosphere_needs_reauth',
-				\__( 'Your Bluesky connection now belongs to a different account. Reconnect to resume publishing.', 'atmosphere' ),
+				\__( 'The server that hosts your ATmosphere account answered for a different account. Reconnect to resume publishing.', 'atmosphere' ),
 				array(
 					'status'        => $status,
 					'refresh_error' => 'account_mismatch',
