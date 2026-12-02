@@ -26,7 +26,7 @@ $anchor_html = array(
 </p>
 <dl>
 	<dt><?php \esc_html_e( 'ATmosphere could not renew its login recently', 'atmosphere' ); ?></dt>
-	<dd><?php \esc_html_e( 'The last renewal failed. The Info tab shows the error under Last Login Renewal.', 'atmosphere' ); ?></dd>
+	<dd><?php \esc_html_e( 'The last renewal failed. The message shows the error, and the Info tab shows the last successful and failed renewal under Last Login Renewal.', 'atmosphere' ); ?></dd>
 	<dt><?php \esc_html_e( 'ATmosphere has not renewed its login recently', 'atmosphere' ); ?></dt>
 	<dd><?php \esc_html_e( 'Scheduled tasks do not run often enough. Set up a real server cron so the login does not expire on quiet sites.', 'atmosphere' ); ?></dd>
 	<dt><?php \esc_html_e( 'ATmosphere still uses the older login', 'atmosphere' ); ?></dt>
