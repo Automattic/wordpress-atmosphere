@@ -3823,6 +3823,38 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Only globally routable unicast addresses count as a PDS IP.
+	 *
+	 * @dataProvider provide_pds_ips
+	 *
+	 * @param string $ip       Address the PDS host resolved to.
+	 * @param bool   $expected Whether it is kept.
+	 */
+	public function test_is_public_ip( string $ip, bool $expected ) {
+		$method = new \ReflectionMethod( Reaction_Sync::class, 'is_public_ip' );
+
+		$this->assertSame( $expected, $method->invoke( null, $ip ) );
+	}
+
+	/**
+	 * Addresses and whether they count as a public PDS IP.
+	 *
+	 * @return array<string, array{0: string, 1: bool}>
+	 */
+	public static function provide_pds_ips(): array {
+		return array(
+			'public'           => array( '15.204.183.5', true ),
+			'private'          => array( '10.0.0.1', false ),
+			'loopback'         => array( '127.0.0.1', false ),
+			'shared (CGNAT)'   => array( '100.64.0.1', false ),
+			'documentation'    => array( '203.0.113.9', false ),
+			'multicast'        => array( '224.0.0.1', false ),
+			'multicast (high)' => array( '239.255.255.250', false ),
+			'host name'        => array( 'pds.example.net', false ),
+		);
+	}
+
+	/**
 	 * A PDS host is cached by its normalised name, so one host has one entry.
 	 */
 	public function test_resolve_author_normalises_the_pds_host() {

@@ -1859,8 +1859,8 @@ class Reaction_Sync {
 	 * A reply is pulled from the author's PDS, so that server is its origin,
 	 * like the sending server of a Fediverse reply. Anti-spam checks get it as
 	 * the comment's IP instead of the site's own cron. The lookup is cached per
-	 * host, since many accounts share a PDS host. A host that resolves to a
-	 * private or reserved address gives no IP.
+	 * host, since many accounts share a PDS host. A host that resolves to an
+	 * address that isn't public gives no IP.
 	 *
 	 * @param string $did Author DID.
 	 * @return string|null Public IP address, '' when there is none, or null
@@ -1895,7 +1895,7 @@ class Reaction_Sync {
 
 		$ip = \gethostbyname( $host );
 
-		if ( false === \filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+		if ( ! self::is_public_ip( $ip ) ) {
 			$ip = '';
 		}
 
@@ -1903,6 +1903,27 @@ class Reaction_Sync {
 		\set_transient( $cache_key, $ip, '' === $ip ? HOUR_IN_SECONDS : DAY_IN_SECONDS );
 
 		return $ip;
+	}
+
+	/**
+	 * Whether an address is a public unicast IP.
+	 *
+	 * `gethostbyname()` returns the host name itself when the lookup fails,
+	 * which is not an IP. The global range leaves out private, shared,
+	 * reserved and documentation addresses, but still includes multicast.
+	 *
+	 * @param string $ip Address to check.
+	 * @return bool
+	 */
+	private static function is_public_ip( string $ip ): bool {
+		if ( false === \filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE ) ) {
+			return false;
+		}
+
+		// IPv4 multicast, 224.0.0.0/4.
+		$first = (int) \strtok( $ip, '.' );
+
+		return ! ( \str_contains( $ip, '.' ) && $first >= 224 && $first <= 239 );
 	}
 
 	/**

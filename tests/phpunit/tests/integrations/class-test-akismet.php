@@ -159,8 +159,8 @@ class Test_Akismet extends \WP_UnitTestCase {
 	 * everything Akismet collected.
 	 */
 	public function test_other_requests_keep_the_request_values() {
-		$this->assertArrayHasKey( 'user_ip', $this->request_during_preprocess( array( 'comment_agent' => 'Mozilla/5.0' ) ) );
-		$this->assertArrayHasKey( 'user_ip', $this->request_during_preprocess( array( 'comment_meta' => array( Reaction_Sync::META_PROTOCOL => 'atproto' ) ), 'submit-spam' ) );
+		$this->assertSame( '203.0.113.7', $this->request_during_preprocess( array( 'comment_agent' => 'Mozilla/5.0' ) )['user_ip'] );
+		$this->assertSame( '203.0.113.7', $this->request_during_preprocess( array( 'comment_meta' => array( Reaction_Sync::META_PROTOCOL => 'atproto' ) ), 'submit-spam' )['user_ip'] );
 		$this->assertSame( array( 'user_ip' => '203.0.113.7' ), \apply_filters( 'akismet_request_args', array( 'user_ip' => '203.0.113.7' ), 'comment-check' ), 'The filter is gone after the import.' );
 	}
 
