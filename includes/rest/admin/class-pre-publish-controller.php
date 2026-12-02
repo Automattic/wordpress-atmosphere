@@ -396,21 +396,21 @@ class Pre_Publish_Controller extends \WP_REST_Controller {
 		if ( ! is_supported_post_type( $post->post_type ) ) {
 			return array(
 				'will_publish' => false,
-				'reason'       => \__( 'This post type isn’t shared to Bluesky.', 'atmosphere' ),
+				'reason'       => \__( 'This post type isn’t shared to the ATmosphere.', 'atmosphere' ),
 			);
 		}
 
 		if ( '' !== $password ) {
 			return array(
 				'will_publish' => false,
-				'reason'       => \__( 'Password-protected posts aren’t shared to Bluesky.', 'atmosphere' ),
+				'reason'       => \__( 'Password-protected posts aren’t shared to the ATmosphere.', 'atmosphere' ),
 			);
 		}
 
 		if ( 'private' === $status ) {
 			return array(
 				'will_publish' => false,
-				'reason'       => \__( 'Private posts aren’t shared to Bluesky.', 'atmosphere' ),
+				'reason'       => \__( 'Private posts aren’t shared to the ATmosphere.', 'atmosphere' ),
 			);
 		}
 

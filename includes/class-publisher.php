@@ -98,7 +98,7 @@ class Publisher {
 		if ( ! is_post_publishable( $post ) ) {
 			$result = new \WP_Error(
 				'atmosphere_post_not_publishable',
-				\__( 'This post cannot be shared to Bluesky.', 'atmosphere' )
+				\__( 'This post cannot be shared to the ATmosphere.', 'atmosphere' )
 			);
 
 			\do_action( 'atmosphere_publish_post_result', $post, $result );

@@ -382,7 +382,7 @@ class Backfill_Command extends \WP_CLI_Command {
 						\WP_CLI::warning(
 							\sprintf(
 								/* translators: %d: post ID. */
-								\__( 'Skipping post %d: no publication record to update.', 'atmosphere' ),
+								\__( 'Skipping post %d: no Bluesky post to update.', 'atmosphere' ),
 								$post_id
 							)
 						);
