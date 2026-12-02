@@ -2891,6 +2891,14 @@ class Client {
 				$message = \__( 'The server that hosts this account is busy. Please try again in a few minutes.', 'atmosphere' );
 				break;
 
+			case 'atmosphere_client_authentication':
+				$message = \__( 'ATmosphere could not sign in to the server that hosts this account. Please try again.', 'atmosphere' );
+				break;
+
+			case 'atmosphere_client_authentication_key':
+				$message = \__( 'ATmosphere could not use its signing key. Disconnect and connect again to create a new one.', 'atmosphere' );
+				break;
+
 			case 'http_request_failed':
 				$message = \__( 'Could not reach the server that hosts this account. Please try again in a few minutes.', 'atmosphere' );
 				break;

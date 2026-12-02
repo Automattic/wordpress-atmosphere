@@ -944,19 +944,32 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin source, not a remote URL.
 		$client = (string) \file_get_contents( $root . 'class-client.php' );
 
-		// The flow methods of the client, up to the next docblock.
-		foreach ( array( 'start_authorization', 'authorize_via_par', 'finish_authorization' ) as $method ) {
+		// The flow methods of the client and the helpers they call, up to the next docblock.
+		foreach ( array( 'start_authorization', 'authorize_via_par', 'finish_authorization', 'rate_limit_check' ) as $method ) {
 			$this->assertSame( 1, \preg_match( '/function ' . $method . '\(.*?(?=\n\t\/\*\*)/s', $client, $body ), $method );
 			$source .= $body[0];
+		}
+
+		// Helpers the flow calls: the client assertion and the DPoP key.
+		foreach ( array( 'class-client-authentication.php', 'class-dpop.php' ) as $file ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin source, not a remote URL.
+			$source .= (string) \file_get_contents( $root . $file );
 		}
 
 		\preg_match_all( "/new \\\\WP_Error\\(\\s*'(atmosphere_[a-z_]+)'/", $source, $matches );
 		$codes = \array_unique( \array_merge( $matches[1], array( 'http_request_failed' ) ) );
 		$this->assertContains( 'atmosphere_state', $codes, 'The client methods were read.' );
 		$this->assertContains( 'atmosphere_no_pds', $codes, 'The resolver was read.' );
+		$this->assertContains( 'atmosphere_rate_limited', $codes, 'The rate limit was read.' );
+		$this->assertContains( 'atmosphere_client_authentication', $codes, 'Client authentication was read.' );
+		$this->assertContains( 'atmosphere_dpop_keygen_failed', $codes, 'The DPoP key was read.' );
 
-		// Kept on purpose: the PAR and token errors carry the server's own text, DPoP is internal.
-		$kept = array( 'atmosphere_dpop', 'atmosphere_par', 'atmosphere_token' );
+		/*
+		 * Kept on purpose: the PAR and token errors carry the server's own
+		 * text, the DPoP proof is internal, and the plugin's rate limit and
+		 * the missing EC support are already plain words.
+		 */
+		$kept = array( 'atmosphere_dpop', 'atmosphere_par', 'atmosphere_token', 'atmosphere_rate_limited', 'atmosphere_dpop_keygen_failed' );
 
 		$explain = new \ReflectionMethod( Client::class, 'explain_connect_error' );
 
