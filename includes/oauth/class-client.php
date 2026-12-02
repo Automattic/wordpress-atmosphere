@@ -652,7 +652,7 @@ class Client {
 		if ( '' === $iss || ! \hash_equals( (string) $issuer, $iss ) ) {
 			return new \WP_Error(
 				'atmosphere_issuer_mismatch',
-				\__( 'The sign-in response came from an unexpected server. Please try again.', 'atmosphere' )
+				\__( 'Bluesky sign-in could not be confirmed. Please connect again.', 'atmosphere' )
 			);
 		}
 
@@ -786,7 +786,11 @@ class Client {
 		if ( ! \is_string( $sub ) || ! \hash_equals( (string) $resolved['did'], $sub ) ) {
 			return new \WP_Error(
 				'atmosphere_account_mismatch',
-				\__( 'You signed in with a different Bluesky account than the one you entered. Please try again.', 'atmosphere' )
+				\sprintf(
+					/* translators: %s: the Bluesky handle entered to connect, without the leading @. */
+					\__( 'You entered @%1$s, but signed in with a different Bluesky account. Sign in as @%1$s, or enter the handle of the account you want to connect.', 'atmosphere' ),
+					(string) $resolved['handle']
+				)
 			);
 		}
 
@@ -1484,7 +1488,7 @@ class Client {
 
 			return new \WP_Error(
 				'atmosphere_needs_reauth',
-				\__( 'AT Protocol session expired. Reconnect to resume publishing.', 'atmosphere' ),
+				\__( 'Your Bluesky connection now belongs to a different account. Reconnect to resume publishing.', 'atmosphere' ),
 				array(
 					'status'        => $status,
 					'refresh_error' => 'account_mismatch',

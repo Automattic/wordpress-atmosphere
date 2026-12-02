@@ -1,4 +1,4 @@
 Significance: patch
 Type: security
 
-Connecting to Bluesky now checks that you signed in with the same account you entered, and that the sign-in came from that account's server. A mismatch stops the connection instead of saving the wrong account.
+Connecting to Bluesky now stops with an error when you sign in with a different account than the one you entered, instead of connecting the wrong account.
