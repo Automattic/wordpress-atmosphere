@@ -2826,14 +2826,39 @@ class Client {
 	 * show what `authorize()` and `handle_callback()` return, so the
 	 * wording is decided here once. The resolver and session messages name
 	 * DIDs, PDS documents and OAuth state; they stay behind "Details:" for
-	 * support threads. Errors not listed keep their message: rate limits,
-	 * and PAR or token errors that carry the server's own text.
+	 * support threads. Errors not listed keep their message: the plugin's
+	 * own rate limit, the DPoP key, and PAR or token errors that carry the
+	 * server's own text.
+	 *
+	 * Failures of the handle's verification file carry `source: handle`
+	 * (see {@see Resolver::from_handle_host()}): that file sits on the
+	 * handle's domain, often the person's own site, not on the account's
+	 * server, so they get their own advice whatever their code.
 	 *
 	 * @param \WP_Error $error  The error from the flow.
 	 * @param string    $handle The handle being connected, if known.
 	 * @return \WP_Error Same code and data, with the explained message.
 	 */
 	private static function explain_connect_error( \WP_Error $error, string $handle = '' ): \WP_Error {
+		$data = $error->get_error_data();
+
+		if ( \is_array( $data ) && 'handle' === ( $data['source'] ?? '' ) ) {
+			return self::explained_connect_error(
+				$error,
+				'atmosphere_upstream_rate_limited' === $error->get_error_code()
+					? \sprintf(
+						/* translators: %s: the handle entered to connect, without the leading @. */
+						\__( 'The domain of @%s is busy. Please try again in a few minutes.', 'atmosphere' ),
+						$handle
+					)
+					: \sprintf(
+						/* translators: %s: the handle entered to connect, without the leading @. */
+						\__( 'The domain of @%s did not answer as expected. If you use your own domain as your handle, check that your site is reachable and that no firewall or CDN blocks the request.', 'atmosphere' ),
+						$handle
+					)
+			);
+		}
+
 		switch ( $error->get_error_code() ) {
 			case 'atmosphere_invalid_handle':
 				$message = \__( 'Enter your full ATmosphere handle, like name.bsky.social.', 'atmosphere' );
@@ -2866,18 +2891,36 @@ class Client {
 				$message = \__( 'The server that hosts this account is busy. Please try again in a few minutes.', 'atmosphere' );
 				break;
 
+			case 'http_request_failed':
+				$message = \__( 'Could not reach the server that hosts this account. Please try again in a few minutes.', 'atmosphere' );
+				break;
+
 			case 'atmosphere_state':
 			case 'atmosphere_expired':
-			case 'atmosphere_legacy_session':
-			case 'atmosphere_decrypt':
 			case 'atmosphere_session_malformed':
 				$message = \__( 'The connection attempt expired or was started in another tab. Please connect again.', 'atmosphere' );
+				break;
+
+			case 'atmosphere_legacy_session':
+			case 'atmosphere_decrypt':
+				$message = \__( 'The connection attempt could no longer be read, for example after a plugin update or a change of the site’s security keys. Please connect again.', 'atmosphere' );
 				break;
 
 			default:
 				return $error;
 		}
 
+		return self::explained_connect_error( $error, $message );
+	}
+
+	/**
+	 * The error with its message explained, technical text kept as details.
+	 *
+	 * @param \WP_Error $error   The error from the flow.
+	 * @param string    $message What went wrong, in plain words.
+	 * @return \WP_Error Same code and data.
+	 */
+	private static function explained_connect_error( \WP_Error $error, string $message ): \WP_Error {
 		return new \WP_Error(
 			$error->get_error_code(),
 			\sprintf(
