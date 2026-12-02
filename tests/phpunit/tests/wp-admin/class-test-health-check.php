@@ -162,7 +162,8 @@ class Test_Health_Check extends \WP_UnitTestCase {
 		$this->assertSame( 'critical', $result['status'] );
 		$this->assertStringContainsString( 'signing key', $result['label'] );
 		$this->assertStringContainsString( 'Disconnect and connect again', $result['description'] );
-		$this->assertStringContainsString( 'ATMOSPHERE_ENCRYPTION_KEY', $result['description'], 'Same cause as key_changed, same advice.' );
+		// The session still matches the current keys, so they did not change; the key advice would mislead.
+		$this->assertStringNotContainsString( 'ATMOSPHERE_ENCRYPTION_KEY', $result['description'] );
 		$this->assertStringContainsString( 'options-general.php?page=atmosphere', $result['actions'] );
 	}
 

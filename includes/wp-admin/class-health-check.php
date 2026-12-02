@@ -129,8 +129,7 @@ class Health_Check {
 	 *  - connection needs reauth    → critical, with cause-specific copy
 	 *    driven by the `reauth_reason` marker. The `key_changed` case
 	 *    additionally recommends pinning `ATMOSPHERE_ENCRYPTION_KEY` so
-	 *    the next salt rotation doesn't break the connection again. So does
-	 *    an unreadable signing key, which has the same cause.
+	 *    the next salt rotation doesn't break the connection again.
 	 *  - never connected            → recommended.
 	 *
 	 * @return array The test result.
@@ -164,8 +163,8 @@ class Health_Check {
 				$result['label']          = \__( 'ATmosphere cannot read its signing key', 'atmosphere' );
 				$result['description']    = \sprintf(
 					'<p>%s</p>',
-					\__( 'The saved login can no longer be renewed because the key that signs in to your account could not be read. This usually happens after the security keys in wp-config.php changed. Disconnect and connect again to create a new key.', 'atmosphere' )
-				) . self::encryption_key_advice();
+					\__( 'The saved login can no longer be renewed because the key that signs in to your account could not be read. Disconnect and connect again to create a new key.', 'atmosphere' )
+				);
 				$result['actions']        = self::reconnect_action();
 			} elseif ( 'client_configuration' === $blocker ) {
 				$result['status']         = 'critical';
@@ -756,40 +755,30 @@ class Health_Check {
 			return $description;
 		}
 
-		return $description . self::encryption_key_advice();
-	}
-
-	/**
-	 * What to do about the encryption key after the security keys changed.
-	 *
-	 * Shared by the `key_changed` reconnect and the unreadable signing key,
-	 * which both follow a change of the keys the saved login is encrypted with.
-	 *
-	 * @return string HTML paragraphs.
-	 */
-	private static function encryption_key_advice(): string {
 		if ( Encryption::has_dedicated_key() ) {
-			return \sprintf(
+			$description .= \sprintf(
 				'<p>%s</p>',
 				\__( 'A dedicated ATmosphere encryption key is defined, but its value appears to have changed. Restore the previous value, or reconnect to save a new login under the current one.', 'atmosphere' )
 			);
+		} else {
+			/*
+			 * Generate a real, ready-to-paste key (same recipe as
+			 * WordPress's own secret-key service) instead of a
+			 * placeholder the user has to know how to replace. A
+			 * fresh value is generated per render and never stored
+			 * — only the copy the user pastes into wp-config.php
+			 * matters. `wp_generate_password()`'s character set
+			 * contains no quotes or backslashes, so the value is
+			 * safe inside a single-quoted PHP string literal.
+			 */
+			$description .= \sprintf(
+				'<p>%s</p><p><code>%s</code></p>',
+				\__( 'If your security keys are rotated regularly, add a dedicated key for ATmosphere to your wp-config.php before reconnecting, so the connection survives future rotations. Copy this freshly generated line as-is, and never change it afterwards:', 'atmosphere' ),
+				\esc_html( "define( 'ATMOSPHERE_ENCRYPTION_KEY', '" . \wp_generate_password( 64, true, true ) . "' );" )
+			);
 		}
 
-		/*
-		 * Generate a real, ready-to-paste key (same recipe as
-		 * WordPress's own secret-key service) instead of a
-		 * placeholder the user has to know how to replace. A
-		 * fresh value is generated per render and never stored
-		 * — only the copy the user pastes into wp-config.php
-		 * matters. `wp_generate_password()`'s character set
-		 * contains no quotes or backslashes, so the value is
-		 * safe inside a single-quoted PHP string literal.
-		 */
-		return \sprintf(
-			'<p>%s</p><p><code>%s</code></p>',
-			\__( 'If your security keys are rotated regularly, add a dedicated key for ATmosphere to your wp-config.php before reconnecting, so the connection survives future rotations. Copy this freshly generated line as-is, and never change it afterwards:', 'atmosphere' ),
-			\esc_html( "define( 'ATMOSPHERE_ENCRYPTION_KEY', '" . \wp_generate_password( 64, true, true ) . "' );" )
-		);
+		return $description;
 	}
 
 	/**

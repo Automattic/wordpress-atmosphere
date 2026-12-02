@@ -693,7 +693,7 @@ class Admin {
 		$can_manage = \current_user_can( 'manage_options' );
 
 		if ( 'signing_key' === $blocker ) {
-			$lead = \__( 'ATmosphere cannot read the key it uses to sign in to your account, so the saved login cannot be renewed. This usually happens after the security keys in wp-config.php changed.', 'atmosphere' );
+			$lead = \__( 'ATmosphere cannot read the key it uses to sign in to your account, so the saved login cannot be renewed.', 'atmosphere' );
 			$fix  = \__( 'Disconnect and connect again to create a new key.', 'atmosphere' );
 		} else {
 			$lead = \__( 'Your account’s server rejected this site’s login setup when ATmosphere tried to renew the saved login.', 'atmosphere' );
