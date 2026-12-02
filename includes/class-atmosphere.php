@@ -3327,7 +3327,22 @@ class Atmosphere {
 				return \__( 'The server that hosts your ATmosphere account sent an incomplete answer.', 'atmosphere' );
 
 			case 'atmosphere_thread_rollback_failed':
-				return \__( 'Sharing stopped halfway, and the parts already shared could not be removed. Check Bluesky for a partial thread.', 'atmosphere' );
+				$stopped  = \__( 'Sharing stopped halfway, and the parts already shared could not be removed. Check Bluesky for a partial thread.', 'atmosphere' );
+				$data     = $error->get_error_data();
+				$original = \is_array( $data ) ? ( $data[ Publisher::ERROR_KEY_ORIGINAL ] ?? null ) : null;
+
+				/*
+				 * Keep why it stopped, often the server's own reason. It is
+				 * shortened first, so the whole text fits the 300 characters
+				 * `record_publish_error()` stores without cutting the sentence.
+				 */
+				return $original instanceof \WP_Error
+					? $stopped . ' ' . \sprintf(
+						/* translators: %s: why sharing stopped, as explained for the editor. */
+						\__( 'The reason was: %s', 'atmosphere' ),
+						truncate_text( self::explain_publish_error( $original ), 150 )
+					)
+					: $stopped;
 
 			case 'atmosphere_missing_tid':
 				return \__( 'ATmosphere’s saved record of this post is incomplete.', 'atmosphere' );
@@ -3353,7 +3368,7 @@ class Atmosphere {
 			case 'atmosphere_invalid_pre_apply_writes_return':
 			case 'atmosphere_invalid_pre_apply_writes_response':
 			case 'atmosphere_invalid_pre_get_record_return':
-				return \__( 'ATmosphere could not prepare the request. The debug log has the details.', 'atmosphere' );
+				return \__( 'ATmosphere could not prepare the request.', 'atmosphere' );
 
 			default:
 				return $error->get_error_message();

@@ -1040,7 +1040,7 @@ class Publisher {
 	 *
 	 * @var string
 	 */
-	private const ERROR_KEY_ORIGINAL = 'original_error';
+	public const ERROR_KEY_ORIGINAL = 'original_error';
 
 	/**
 	 * Error-data key carrying the failure the rollback itself hit.

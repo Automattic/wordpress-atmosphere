@@ -1257,4 +1257,37 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 			}
 		}
 	}
+
+	/**
+	 * A failed rollback still says why sharing stopped: the original
+	 * failure follows the rollback note, explained the same way.
+	 */
+	public function test_rollback_failure_keeps_the_original_reason() {
+		$explain = new \ReflectionMethod( Atmosphere::class, 'explain_publish_error' );
+
+		$message = $explain->invoke(
+			null,
+			new \WP_Error(
+				'atmosphere_thread_rollback_failed',
+				'Thread publish failed and rollback also failed: Record/text is too long',
+				array( Publisher::ERROR_KEY_ORIGINAL => new \WP_Error( 'atmosphere_pds', 'Record/text is too long' ) )
+			)
+		);
+
+		$this->assertStringStartsWith( 'Sharing stopped halfway', $message );
+		$this->assertStringEndsWith( 'The reason was: Record/text is too long', $message );
+
+		$without = $explain->invoke( null, new \WP_Error( 'atmosphere_thread_rollback_failed', 'technical' ) );
+		$this->assertStringEndsWith( 'Check Bluesky for a partial thread.', $without );
+
+		$long = $explain->invoke(
+			null,
+			new \WP_Error(
+				'atmosphere_thread_rollback_failed',
+				'technical',
+				array( Publisher::ERROR_KEY_ORIGINAL => new \WP_Error( 'atmosphere_pds', \str_repeat( 'x', 400 ) ) )
+			)
+		);
+		$this->assertLessThanOrEqual( 300, \mb_strlen( $long ), 'The whole text fits what record_publish_error() stores.' );
+	}
 }
