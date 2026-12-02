@@ -202,6 +202,19 @@ class Reaction_Sync {
 	private const MAX_PAGINATION_FAILURES = 3;
 
 	/**
+	 * Runs per pass, the first one included, before the watermark counts as gone.
+	 *
+	 * The walk stops on the exact watermark URI. When that record is
+	 * deleted (an unliked post, a blocked account), the URI never comes
+	 * back and the walk would page through the whole history. A pass that
+	 * gives up in phase 1 still gets its phase 2 replay, which gives up
+	 * after the same number of runs.
+	 *
+	 * @var int
+	 */
+	private const MAX_CONTINUATION_RUNS = 3;
+
+	/**
 	 * Cross-process lock shared by reaction sync and reply backfills.
 	 *
 	 * @var Lock|null
@@ -1056,19 +1069,30 @@ class Reaction_Sync {
 		 * to reach that watermark, persist the response cursor and continue
 		 * from it next time. Advancing the watermark here used to strand every
 		 * item beyond page five permanently.
+		 *
+		 * After MAX_CONTINUATION_RUNS runs the watermark counts as gone: phase 1
+		 * moves on to its replay, and phase 2 makes the newest item seen the
+		 * new watermark below.
 		 */
+		$runs = ( $resuming ? $state['runs'] : 0 ) + 1;
+
 		if ( ! $complete && $cursor && $last_seen ) {
-			self::save_pagination_state(
-				$option_key,
-				array(
-					'cursor'    => $cursor,
-					'newest'    => (string) $newest,
-					'last_seen' => $last_seen,
-					'phase'     => $phase,
-					'failures'  => 0,
-				)
-			);
-			return;
+			if ( $runs < self::MAX_CONTINUATION_RUNS ) {
+				self::save_pagination_state(
+					$option_key,
+					array(
+						'cursor'    => $cursor,
+						'newest'    => (string) $newest,
+						'last_seen' => $last_seen,
+						'phase'     => $phase,
+						'failures'  => 0,
+						'runs'      => $runs,
+					)
+				);
+				return;
+			}
+
+			debug_log( \sprintf( 'reaction sync (%s) did not find its watermark within %d runs and starts from the newest item', $option_key, $runs ) );
 		}
 
 		/*
@@ -1087,6 +1111,7 @@ class Reaction_Sync {
 					'last_seen' => $last_seen,
 					'phase'     => 2,
 					'failures'  => 0,
+					'runs'      => 0,
 				)
 			);
 			return;
@@ -1103,7 +1128,7 @@ class Reaction_Sync {
 	 * Read and validate one stream's saved pagination state.
 	 *
 	 * @param string $option_key Stream watermark option name.
-	 * @return array{cursor: string, newest: string, last_seen: string, phase: int, failures: int}|array{}
+	 * @return array{cursor: string, newest: string, last_seen: string, phase: int, failures: int, runs: int}|array{}
 	 */
 	private static function get_pagination_state( string $option_key ): array {
 		$states = \get_option( self::OPTION_PAGINATION_STATE, array() );
@@ -1124,12 +1149,14 @@ class Reaction_Sync {
 		$state    = \is_array( $states[ $option_key ] ) ? $states[ $option_key ] : array();
 		$phase    = (int) ( $state['phase'] ?? 0 );
 		$failures = (int) ( $state['failures'] ?? 0 );
+		$runs     = (int) ( $state['runs'] ?? 0 );
 
 		if ( ! \is_string( $state['cursor'] ?? null )
 			|| ! \is_string( $state['newest'] ?? null )
 			|| ! \is_string( $state['last_seen'] ?? null )
 			|| ! \in_array( $phase, array( 1, 2 ), true )
 			|| 0 > $failures
+			|| 0 > $runs
 			|| get_did() !== (string) ( $state['did'] ?? '' )
 		) {
 			self::delete_pagination_state( $option_key );
@@ -1142,6 +1169,7 @@ class Reaction_Sync {
 			'last_seen' => $state['last_seen'],
 			'phase'     => $phase,
 			'failures'  => $failures,
+			'runs'      => $runs,
 		);
 	}
 
@@ -1659,13 +1687,67 @@ class Reaction_Sync {
 			),
 			'comment_author_email' => '',
 			'comment_author_IP'    => '',
-			'comment_content'      => \wp_kses_post( $content ),
+			// Cleaned with wp_kses_post() after `preprocess_comment`, below.
+			'comment_content'      => $content,
 			'comment_date'         => \get_date_from_gmt( $gm_date ),
 			'comment_date_gmt'     => $gm_date,
 			'comment_type'         => $comment_type,
 			'comment_agent'        => 'ATmosphere/' . ATMOSPHERE_VERSION,
 			'user_id'              => 0,
+			// Stored by wp_insert_comment(), and visible to `preprocess_comment` before that.
+			'comment_meta'         => array( self::META_PROTOCOL => 'atproto' ),
 		);
+
+		/*
+		 * Same steps and order as `wp_new_comment()` before moderation:
+		 * plugins see the import in `preprocess_comment` (Akismet makes its
+		 * spam verdict there and applies it through `pre_comment_approved`
+		 * in `wp_allow_comment()` below), then the content is cleaned and
+		 * its links get `rel="nofollow ugc"`. Cleaning after the filter
+		 * means nothing a plugin adds there skips it. The hooks and
+		 * `wp_rel_ugc()` expect slashed data, like every core comment hook.
+		 *
+		 * The cleaning is `wp_kses_post()`, not the `pre_comment_content`
+		 * kses of `wp_filter_comment()`, which would strip the markup of
+		 * quoted posts.
+		 *
+		 * Plugins tell an import apart from a form comment by
+		 * `comment_meta['protocol']` set above (see `Integrations\Akismet`).
+		 * Unlike the agent, no comment form, REST or XML-RPC request can set it.
+		 */
+		$preprocessed = \apply_filters( 'preprocess_comment', \wp_slash( $comment_data ) );
+
+		if ( \is_array( $preprocessed ) ) {
+			$comment_data = \wp_unslash( $preprocessed );
+		} else {
+			\_doing_it_wrong(
+				__METHOD__,
+				\esc_html__( 'preprocess_comment must return the comment data array; the imported comment is saved without the filter.', 'atmosphere' ),
+				'unreleased'
+			);
+		}
+
+		// A callback that left no string keeps the reaction's own content.
+		$filtered_content = $comment_data['comment_content'] ?? null;
+
+		if ( ! \is_string( $filtered_content ) ) {
+			\_doing_it_wrong(
+				__METHOD__,
+				\esc_html__( 'preprocess_comment must leave comment_content a string; the imported comment keeps its own content.', 'atmosphere' ),
+				'unreleased'
+			);
+		}
+
+		$comment_data['comment_content'] = \wp_unslash(
+			\wp_rel_ugc( \wp_slash( \wp_kses_post( \is_string( $filtered_content ) ? $filtered_content : $content ) ) )
+		);
+
+		/*
+		 * From here on the data is slashed, as in `wp_new_comment()`:
+		 * `wp_insert_comment()` unslashes it, and so does the comment meta
+		 * it stores. Unslashed, every backslash in a reply would be lost.
+		 */
+		$comment_data = \wp_slash( $comment_data );
 
 		/*
 		 * Run the full WordPress moderation pipeline rather than just

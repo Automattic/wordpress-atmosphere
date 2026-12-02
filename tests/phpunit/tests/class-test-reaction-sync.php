@@ -11,6 +11,7 @@ namespace Atmosphere\Tests;
 
 use WP_UnitTestCase;
 use Atmosphere\Reaction_Sync;
+use Atmosphere\Integrations\Akismet as AkismetIntegration;
 use Atmosphere\OAuth\DPoP;
 use Atmosphere\OAuth\Encryption;
 use Atmosphere\Transformer\Post as BskyPost;
@@ -409,11 +410,211 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 		$comment = \get_comment( $comment_id );
 
 		$this->assertStringContainsString(
-			'<a href="https://bsky.app/profile/jeremy.herve.bzh/post/3mnzu7nvcss2e">bsky.app/profile/jere...</a>',
+			'<a href="https://bsky.app/profile/jeremy.herve.bzh/post/3mnzu7nvcss2e" rel="nofollow ugc">bsky.app/profile/jere...</a>',
 			$comment->comment_content
 		);
 		// The plain-text portion survives intact.
 		$this->assertStringContainsString( 'An exact copy of my post :)', $comment->comment_content );
+	}
+
+	/**
+	 * Import a reply to a fresh cross-posted post through process_reply().
+	 *
+	 * @param string $text Reply text.
+	 * @return int|false Comment ID, or false when the import was dropped.
+	 */
+	private function import_reply( string $text ): int|false {
+		$post_id  = self::factory()->post->create();
+		$post_uri = 'at://did:plc:me/app.bsky.feed.post/' . $post_id;
+
+		\update_post_meta( $post_id, BskyPost::META_URI, $post_uri );
+
+		$notification                   = $this->reply_notification(
+			$post_uri,
+			'at://did:plc:replier/app.bsky.feed.post/reply' . $post_id,
+			array(
+				'did'    => 'did:plc:replier',
+				'handle' => 'replier.bsky.social',
+			)
+		);
+		$notification['record']['text'] = $text;
+
+		return ( new \ReflectionMethod( Reaction_Sync::class, 'process_reply' ) )->invoke( null, $notification );
+	}
+
+	/**
+	 * Imported replies go through `preprocess_comment` once, with slashed
+	 * data like every core comment hook, so anti-spam plugins see them.
+	 */
+	public function test_import_runs_preprocess_comment() {
+		$seen = array();
+		\add_filter(
+			'preprocess_comment',
+			static function ( $data ) use ( &$seen ) {
+				$seen[] = $data['comment_content'];
+				return $data;
+			}
+		);
+
+		$comment_id = $this->import_reply( 'A path: C:\\temp' );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertSame( array( \wp_slash( 'A path: C:\\temp' ) ), $seen );
+	}
+
+	/**
+	 * With the Akismet integration, Akismet's nonce check is off where
+	 * Akismet reads it (its own `preprocess_comment` callback, priority 1)
+	 * while an import runs through, and back on afterwards.
+	 */
+	public function test_import_switches_off_the_akismet_nonce_check() {
+		AkismetIntegration::init();
+
+		$during = null;
+		\add_filter(
+			'preprocess_comment',
+			static function ( $data ) use ( &$during ) {
+				$during = \apply_filters( 'akismet_comment_nonce', 'true' );
+				return $data;
+			},
+			1
+		);
+
+		$this->assertIsInt( $this->import_reply( 'Hello.' ) );
+		$this->assertSame( 'inactive', $during );
+		$this->assertSame( 'true', \apply_filters( 'akismet_comment_nonce', 'true' ) );
+	}
+
+	/**
+	 * A spam verdict made in `preprocess_comment` and applied through
+	 * `pre_comment_approved`, the way Akismet works, stores the reply as spam.
+	 */
+	public function test_import_honours_a_spam_verdict_from_preprocess_comment() {
+		$verdict = null;
+		\add_filter(
+			'preprocess_comment',
+			static function ( $data ) use ( &$verdict ) {
+				$verdict = \str_contains( $data['comment_content'], 'buy now' ) ? 'spam' : null;
+				return $data;
+			}
+		);
+		\add_filter(
+			'pre_comment_approved',
+			static function ( $approved ) use ( &$verdict ) {
+				return $verdict ?? $approved;
+			},
+			99
+		);
+
+		$comment_id = $this->import_reply( 'buy now' );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertSame( 'spam', \get_comment( $comment_id )->comment_approved );
+	}
+
+	/**
+	 * Links in imported replies carry `rel="nofollow ugc"`.
+	 */
+	public function test_import_marks_links_ugc() {
+		$post_id  = self::factory()->post->create();
+		$post_uri = 'at://did:plc:me/app.bsky.feed.post/ugc';
+
+		\update_post_meta( $post_id, BskyPost::META_URI, $post_uri );
+
+		$notification                     = $this->reply_notification(
+			$post_uri,
+			'at://did:plc:replier/app.bsky.feed.post/ugcreply',
+			array(
+				'did'    => 'did:plc:replier',
+				'handle' => 'replier.bsky.social',
+			)
+		);
+		$notification['record']['text']   = 'see example.com';
+		$notification['record']['facets'] = array(
+			array(
+				'index'    => array(
+					'byteStart' => 4,
+					'byteEnd'   => 15,
+				),
+				'features' => array(
+					array(
+						'$type' => 'app.bsky.richtext.facet#link',
+						'uri'   => 'https://example.com/spam',
+					),
+				),
+			),
+		);
+
+		$comment_id = ( new \ReflectionMethod( Reaction_Sync::class, 'process_reply' ) )->invoke( null, $notification );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertStringContainsString( 'rel="nofollow ugc"', \get_comment( $comment_id )->comment_content );
+	}
+
+	/**
+	 * A `preprocess_comment` callback that returns something other than an
+	 * array does not stop the import, and is reported with `_doing_it_wrong()`.
+	 */
+	public function test_import_survives_a_broken_preprocess_comment_filter() {
+		$this->setExpectedIncorrectUsage( 'Atmosphere\Reaction_Sync::insert_reaction' );
+		\add_filter( 'preprocess_comment', '__return_null' );
+
+		$comment_id = $this->import_reply( 'Still here.<script>alert(1)</script>' );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertStringContainsString( 'Still here.', \get_comment( $comment_id )->comment_content );
+		$this->assertStringNotContainsString( '<script', \get_comment( $comment_id )->comment_content, 'Content must be cleaned on this path too.' );
+	}
+
+	/**
+	 * A `preprocess_comment` callback that leaves no string as content does
+	 * not store "Array": the reaction keeps its own content.
+	 */
+	public function test_import_keeps_its_content_when_preprocess_comment_breaks_it() {
+		$this->setExpectedIncorrectUsage( 'Atmosphere\Reaction_Sync::insert_reaction' );
+		\add_filter(
+			'preprocess_comment',
+			static function ( $data ) {
+				$data['comment_content'] = array( 'broken' );
+				return $data;
+			}
+		);
+
+		$comment_id = $this->import_reply( 'Original reply.' );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertStringContainsString( 'Original reply.', \get_comment( $comment_id )->comment_content );
+	}
+
+	/**
+	 * Backslashes in a reply survive the import. `wp_insert_comment()`
+	 * unslashes its input, so the data has to reach it slashed.
+	 */
+	public function test_import_keeps_backslashes() {
+		$comment_id = $this->import_reply( 'Saved to C:\\temp\\notes' );
+
+		$this->assertIsInt( $comment_id );
+		$this->assertStringContainsString( 'C:\\temp\\notes', \get_comment( $comment_id )->comment_content );
+	}
+
+	/**
+	 * Markup a `preprocess_comment` callback adds is cleaned like the rest
+	 * of the content, as in core, where kses runs after the filter.
+	 */
+	public function test_import_cleans_markup_added_in_preprocess_comment() {
+		\add_filter(
+			'preprocess_comment',
+			static function ( $data ) {
+				$data['comment_content'] .= \wp_slash( '<script>alert(1)</script><strong>bold</strong>' );
+				return $data;
+			}
+		);
+
+		$comment_id = $this->import_reply( 'Reply.' );
+		$content    = \get_comment( $comment_id )->comment_content;
+
+		$this->assertStringNotContainsString( '<script', $content );
+		$this->assertStringContainsString( '<strong>bold</strong>', $content );
 	}
 
 	/**
@@ -2402,6 +2603,110 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 
 		$this->assertNull( $fetched_cursor );
 		$this->assertSame( 'at://a/new', \get_option( $option_key ) );
+	}
+
+	/**
+	 * A watermark whose record was deleted never shows up again. The walk
+	 * must end after MAX_CONTINUATION_RUNS runs instead of paging through
+	 * the whole history, and the next run must start from the newest page.
+	 */
+	public function test_paginate_gives_up_on_a_watermark_that_never_returns() {
+		$option_key = 'atmosphere_test_paginate_gone';
+
+		\update_option( $option_key, 'at://a/deleted-like', false );
+
+		$head    = 'at://a/head';
+		$fetched = array();
+		$fetch   = static function ( ?string $cursor ) use ( &$head, &$fetched ) {
+			$fetched[] = $cursor;
+			$page      = null === $cursor ? 0 : (int) $cursor;
+			$first     = 0 === $page ? $head : 'at://a/old-' . $page;
+
+			return array(
+				'items'  => array( array( 'uri' => $first ) ),
+				'cursor' => (string) ( $page + 1 ),
+			);
+		};
+
+		$seen    = array();
+		$process = static function ( array $item ) use ( &$seen ) {
+			$seen[] = $item['uri'];
+		};
+
+		// Runs 1 and 2 continue older and never look at the newest page again.
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->assertSame( array( null, '1', '2', '3', '4', '5', '6', '7', '8', '9' ), $fetched );
+		$this->assertSame( 'at://a/deleted-like', \get_option( $option_key ) );
+
+		// Run 3 ends phase 1 and still schedules the phase 2 replay.
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->assertSame( 'at://a/deleted-like', \get_option( $option_key ) );
+		$this->assertSame( 2, \get_option( 'atmosphere_reaction_sync_pagination' )[ $option_key ]['phase'] );
+
+		// Runs 4 to 6 replay from the newest page, then give up as well.
+		$fetched = array();
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->assertSame( null, $fetched[0] );
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->assertSame( 'at://a/deleted-like', \get_option( $option_key ) );
+		$this->invoke_paginate( $fetch, 'items', $option_key, $process );
+		$this->assertSame( $head, \get_option( $option_key ) );
+		$this->assertFalse( \get_option( 'atmosphere_reaction_sync_pagination', false ) );
+
+		// Run 7 starts from the newest page and imports the new like.
+		$head    = 'at://a/new-like';
+		$fetched = array();
+		$seen    = array();
+		$this->invoke_paginate(
+			static fn( ?string $cursor ) => null === $cursor
+				? array(
+					'items'  => array( array( 'uri' => $head ), array( 'uri' => 'at://a/head' ) ),
+					'cursor' => '1',
+				)
+				: array( 'items' => array() ),
+			'items',
+			$option_key,
+			$process
+		);
+		$this->assertContains( 'at://a/new-like', $seen );
+		$this->assertSame( 'at://a/new-like', \get_option( $option_key ) );
+	}
+
+	/**
+	 * A continuation saved before the run count existed counts as zero runs.
+	 */
+	public function test_paginate_counts_runs_of_a_continuation_without_a_count() {
+		$option_key = 'atmosphere_test_paginate_legacy';
+
+		\update_option( $option_key, 'at://a/deleted-like', false );
+		\update_option(
+			'atmosphere_reaction_sync_pagination',
+			array(
+				$option_key => array(
+					'did'       => '',
+					'cursor'    => '100',
+					'newest'    => 'at://a/head',
+					'last_seen' => 'at://a/deleted-like',
+					'phase'     => 1,
+					'failures'  => 0,
+				),
+			),
+			false
+		);
+
+		$fetch = static fn( ?string $cursor ) => array(
+			'items'  => array( array( 'uri' => 'at://a/old-' . $cursor ) ),
+			'cursor' => (string) ( (int) $cursor + 1 ),
+		);
+
+		$this->invoke_paginate( $fetch, 'items', $option_key, static function () {} );
+		$this->assertSame( 1, \get_option( 'atmosphere_reaction_sync_pagination' )[ $option_key ]['runs'] );
+
+		$this->invoke_paginate( $fetch, 'items', $option_key, static function () {} );
+		$this->invoke_paginate( $fetch, 'items', $option_key, static function () {} );
+		$this->assertSame( 'at://a/deleted-like', \get_option( $option_key ) );
+		$this->assertSame( 2, \get_option( 'atmosphere_reaction_sync_pagination' )[ $option_key ]['phase'] );
 	}
 
 	/**

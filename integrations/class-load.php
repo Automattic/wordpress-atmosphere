@@ -50,5 +50,10 @@ class Load {
 		) {
 			Jetpack::init();
 		}
+
+		// Akismet: imported reactions have no comment-form nonce.
+		if ( \defined( 'AKISMET_VERSION' ) || \class_exists( 'Akismet' ) ) {
+			Akismet::init();
+		}
 	}
 }
