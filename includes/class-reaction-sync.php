@@ -11,6 +11,7 @@ namespace Atmosphere;
 \defined( 'ABSPATH' ) || exit;
 
 use Atmosphere\OAuth\Client;
+use Atmosphere\OAuth\Resolver;
 use Atmosphere\Transformer\Facet;
 use Atmosphere\Transformer\Post as BskyPost;
 
@@ -1686,7 +1687,8 @@ class Reaction_Sync {
 				)
 			),
 			'comment_author_email' => '',
-			'comment_author_IP'    => '',
+			// The author's PDS, the server the reply comes from, like the sending server of a Fediverse reply.
+			'comment_author_IP'    => (string) ( $profile['pds_ip'] ?? '' ),
 			// Cleaned with wp_kses_post() after `preprocess_comment`, below.
 			'comment_content'      => $content,
 			'comment_date'         => \get_date_from_gmt( $gm_date ),
@@ -1852,10 +1854,83 @@ class Reaction_Sync {
 	}
 
 	/**
+	 * IP address of an author's PDS.
+	 *
+	 * A reply is pulled from the author's PDS, so that server is its origin,
+	 * like the sending server of a Fediverse reply. Anti-spam checks get it as
+	 * the comment's IP instead of the site's own cron. The lookup is cached per
+	 * host, since many accounts share a PDS host. A host that resolves to an
+	 * address that isn't public gives no IP.
+	 *
+	 * @param string $did Author DID.
+	 * @return string|null Public IP address, '' when there is none, or null
+	 *                     when the DID document could not be fetched (worth
+	 *                     trying again soon).
+	 */
+	private static function resolve_pds_ip( string $did ): ?string {
+		$did_doc = Resolver::resolve_did( $did );
+
+		if ( \is_wp_error( $did_doc ) ) {
+			return null;
+		}
+
+		$pds = Resolver::pds_from_did_doc( $did_doc );
+
+		if ( \is_wp_error( $pds ) ) {
+			return '';
+		}
+
+		$host = \rtrim( \strtolower( (string) \wp_parse_url( $pds, PHP_URL_HOST ) ), '.' );
+
+		if ( '' === $host ) {
+			return '';
+		}
+
+		$cache_key = 'atmosphere_pds_ip_' . \md5( $host );
+		$ip        = \get_transient( $cache_key );
+
+		if ( false !== $ip ) {
+			return (string) $ip;
+		}
+
+		$ip = \gethostbyname( $host );
+
+		if ( ! self::is_public_ip( $ip ) ) {
+			$ip = '';
+		}
+
+		// A failed lookup is retried sooner than a found address expires.
+		\set_transient( $cache_key, $ip, '' === $ip ? HOUR_IN_SECONDS : DAY_IN_SECONDS );
+
+		return $ip;
+	}
+
+	/**
+	 * Whether an address is a public unicast IP.
+	 *
+	 * `gethostbyname()` returns the host name itself when the lookup fails,
+	 * which is not an IP. The global range leaves out private, shared,
+	 * reserved and documentation addresses, but still includes multicast.
+	 *
+	 * @param string $ip Address to check.
+	 * @return bool
+	 */
+	private static function is_public_ip( string $ip ): bool {
+		if ( false === \filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE ) ) {
+			return false;
+		}
+
+		// IPv4 multicast, 224.0.0.0/4.
+		$first = (int) \strtok( $ip, '.' );
+
+		return ! ( \str_contains( $ip, '.' ) && $first >= 224 && $first <= 239 );
+	}
+
+	/**
 	 * Resolve a Bluesky actor profile via getProfile, transient-cached.
 	 *
 	 * @param string $did Author DID.
-	 * @return array{name?: string, handle?: string, avatar?: string}
+	 * @return array{name?: string, handle?: string, avatar?: string, pds_ip?: string}
 	 */
 	private static function resolve_author( string $did ): array {
 		if ( empty( $did ) ) {
@@ -1906,13 +1981,19 @@ class Reaction_Sync {
 		$name   = \sanitize_text_field( $result['displayName'] ?? '' );
 		$avatar = $result['avatar'] ?? '';
 
+		$pds_ip = self::resolve_pds_ip( $did );
+
 		$profile = array(
 			'name'   => '' !== $name ? $name : $handle,
 			'handle' => $handle,
 			'avatar' => \is_string( $avatar ) ? \esc_url_raw( $avatar ) : '',
+			'pds_ip' => (string) $pds_ip,
 		);
 
-		\set_transient( $cache_key, $profile, HOUR_IN_SECONDS );
+		// Without the DID document, the next reply tries again instead of an hour without an IP.
+		if ( null !== $pds_ip ) {
+			\set_transient( $cache_key, $profile, HOUR_IN_SECONDS );
+		}
 
 		return $profile;
 	}

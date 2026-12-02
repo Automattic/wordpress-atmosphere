@@ -3735,6 +3735,207 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Resolve an author with a successful getProfile and the given DID document.
+	 *
+	 * @param string $pds_endpoint PDS endpoint the DID document names, or '' when the DID document can't be fetched.
+	 * @return array The resolved profile.
+	 */
+	private function resolve_author_with_pds( string $pds_endpoint ): array {
+		$dpop_jwk = DPoP::generate_key();
+
+		\update_option(
+			'atmosphere_connection',
+			array(
+				'access_token'   => Encryption::encrypt( 'test-access-token' ),
+				'refresh_token'  => Encryption::encrypt( 'test-refresh-token' ),
+				'dpop_jwk'       => Encryption::encrypt( (string) \wp_json_encode( $dpop_jwk ) ),
+				'did'            => 'did:plc:me',
+				'pds_endpoint'   => 'https://pds.example.com',
+				'token_endpoint' => 'https://auth.example.com/oauth/token',
+				'expires_at'     => \time() + 3600,
+				'needs_reauth'   => false,
+			)
+		);
+
+		$http = static function ( $response, $args, $url ) use ( $pds_endpoint ) {
+			$json = static fn( array $body ) => array(
+				'response' => array( 'code' => 200 ),
+				'headers'  => new \WpOrg\Requests\Utility\CaseInsensitiveDictionary( array() ),
+				'body'     => (string) \wp_json_encode( $body ),
+			);
+
+			if ( 'https://plc.directory/did:plc:mallory' === $url && '' === $pds_endpoint ) {
+				return array(
+					'response' => array( 'code' => 503 ),
+					'headers'  => new \WpOrg\Requests\Utility\CaseInsensitiveDictionary( array() ),
+					'body'     => '',
+				);
+			}
+
+			if ( 'https://plc.directory/did:plc:mallory' === $url ) {
+				return $json(
+					array(
+						'id'      => 'did:plc:mallory',
+						'service' => array(
+							array(
+								'id'              => '#atproto_pds',
+								'type'            => 'AtprotoPersonalDataServer',
+								'serviceEndpoint' => $pds_endpoint,
+							),
+						),
+					)
+				);
+			}
+
+			if ( false !== \strpos( $url, 'app.bsky.actor.getProfile' ) ) {
+				return $json(
+					array(
+						'did'    => 'did:plc:mallory',
+						'handle' => 'mallory.test',
+					)
+				);
+			}
+
+			return $response;
+		};
+
+		\add_filter( 'pre_http_request', $http, 10, 3 );
+
+		try {
+			$method = new \ReflectionMethod( Reaction_Sync::class, 'resolve_author' );
+			return $method->invoke( null, 'did:plc:mallory' );
+		} finally {
+			\remove_filter( 'pre_http_request', $http, 10 );
+		}
+	}
+
+	/**
+	 * The profile carries the IP of the author's PDS, the server the reply
+	 * comes from. The lookup is cached per PDS host, which the test seeds.
+	 */
+	public function test_resolve_author_adds_the_pds_ip() {
+		\set_transient( 'atmosphere_pds_ip_' . \md5( 'pds.example.net' ), '203.0.113.9', \DAY_IN_SECONDS );
+
+		$profile = $this->resolve_author_with_pds( 'https://pds.example.net' );
+
+		$this->assertSame( '203.0.113.9', $profile['pds_ip'] );
+		\delete_transient( 'atmosphere_pds_ip_' . \md5( 'pds.example.net' ) );
+	}
+
+	/**
+	 * Only globally routable unicast addresses count as a PDS IP.
+	 *
+	 * @dataProvider provide_pds_ips
+	 *
+	 * @param string $ip       Address the PDS host resolved to.
+	 * @param bool   $expected Whether it is kept.
+	 */
+	public function test_is_public_ip( string $ip, bool $expected ) {
+		$method = new \ReflectionMethod( Reaction_Sync::class, 'is_public_ip' );
+
+		$this->assertSame( $expected, $method->invoke( null, $ip ) );
+	}
+
+	/**
+	 * Addresses and whether they count as a public PDS IP.
+	 *
+	 * @return array<string, array{0: string, 1: bool}>
+	 */
+	public static function provide_pds_ips(): array {
+		return array(
+			'public'           => array( '15.204.183.5', true ),
+			'private'          => array( '10.0.0.1', false ),
+			'loopback'         => array( '127.0.0.1', false ),
+			'shared (CGNAT)'   => array( '100.64.0.1', false ),
+			'documentation'    => array( '203.0.113.9', false ),
+			'multicast'        => array( '224.0.0.1', false ),
+			'multicast (high)' => array( '239.255.255.250', false ),
+			'host name'        => array( 'pds.example.net', false ),
+		);
+	}
+
+	/**
+	 * A PDS host is cached by its normalised name, so one host has one entry.
+	 */
+	public function test_resolve_author_normalises_the_pds_host() {
+		\set_transient( 'atmosphere_pds_ip_' . \md5( 'pds.example.net' ), '203.0.113.9', \DAY_IN_SECONDS );
+
+		$profile = $this->resolve_author_with_pds( 'https://PDS.Example.NET./' );
+
+		$this->assertSame( '203.0.113.9', $profile['pds_ip'] );
+		\delete_transient( 'atmosphere_pds_ip_' . \md5( 'pds.example.net' ) );
+	}
+
+	/**
+	 * When the DID document can't be fetched, the profile is not cached, so
+	 * the next reply tries the IP again instead of an hour without one.
+	 */
+	public function test_resolve_author_does_not_cache_a_failed_did_lookup() {
+		\delete_transient( 'atmosphere_profile_' . \md5( 'did:plc:mallory' ) );
+
+		$profile = $this->resolve_author_with_pds( '' );
+
+		$this->assertSame( '', $profile['pds_ip'] );
+		$this->assertSame( 'mallory.test', $profile['handle'] );
+		$this->assertFalse( \get_transient( 'atmosphere_profile_' . \md5( 'did:plc:mallory' ) ) );
+	}
+
+	/**
+	 * A PDS host that resolves to a private address gives no IP.
+	 */
+	public function test_resolve_author_drops_a_private_pds_ip() {
+		$profile = $this->resolve_author_with_pds( 'https://localhost' );
+
+		$this->assertSame( '', $profile['pds_ip'] );
+		\delete_transient( 'atmosphere_pds_ip_' . \md5( 'localhost' ) );
+	}
+
+	/**
+	 * An imported reply stores the author's PDS IP as the comment IP, so
+	 * anti-spam checks see the server the reply comes from.
+	 */
+	public function test_process_reply_stores_the_pds_ip() {
+		$post_id  = self::factory()->post->create();
+		$post_uri = 'at://did:plc:me/app.bsky.feed.post/mypost';
+
+		\update_post_meta( $post_id, BskyPost::META_URI, $post_uri );
+		\set_transient(
+			'atmosphere_profile_' . \md5( 'did:plc:mallory' ),
+			array(
+				'name'   => 'Mallory',
+				'handle' => 'mallory.test',
+				'avatar' => '',
+				'pds_ip' => '203.0.113.9',
+			),
+			\HOUR_IN_SECONDS
+		);
+
+		$method     = new \ReflectionMethod( Reaction_Sync::class, 'process_reply' );
+		$comment_id = $method->invoke(
+			null,
+			array(
+				'uri'    => 'at://did:plc:mallory/app.bsky.feed.post/withip',
+				'cid'    => 'bafyreiwithip',
+				'record' => array(
+					'text'      => 'Hello!',
+					'createdAt' => '2026-12-02T12:00:00.000Z',
+					'reply'     => array(
+						'parent' => array( 'uri' => $post_uri ),
+						'root'   => array( 'uri' => $post_uri ),
+					),
+				),
+				'author' => array(
+					'did'    => 'did:plc:mallory',
+					'handle' => 'mallory.test',
+				),
+			)
+		);
+
+		$this->assertIsInt( $comment_id );
+		$this->assertSame( '203.0.113.9', \get_comment( $comment_id )->comment_author_IP );
+	}
+
+	/**
 	 * Remote profile fields are attacker-controlled: anyone with an account
 	 * on the network can set their own `displayName`. resolve_author() must
 	 * strip markup before the value is cached or handed to
@@ -3759,6 +3960,26 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 		);
 
 		$http = static function ( $response, $args, $url ) {
+			// The DID document for the PDS IP: a PDS on localhost, so the profile has no IP.
+			if ( \str_starts_with( $url, 'https://plc.directory/' ) ) {
+				return array(
+					'response' => array( 'code' => 200 ),
+					'headers'  => new \WpOrg\Requests\Utility\CaseInsensitiveDictionary( array() ),
+					'body'     => (string) \wp_json_encode(
+						array(
+							'id'      => 'did:plc:mallory',
+							'service' => array(
+								array(
+									'id'              => '#atproto_pds',
+									'type'            => 'AtprotoPersonalDataServer',
+									'serviceEndpoint' => 'https://localhost',
+								),
+							),
+						)
+					),
+				);
+			}
+
 			if ( false === \strpos( $url, 'app.bsky.actor.getProfile' ) ) {
 				return $response;
 			}
