@@ -70,7 +70,7 @@ describe( 'ReconnectAction', () => {
 		expect( link.getAttribute( 'href' ) ).toBe(
 			'https://example.com/wp-admin/options-general.php?page=atmosphere'
 		);
-		expect( link.textContent ).toBe( 'Reconnect your Bluesky account.' );
+		expect( link.textContent ).toBe( 'Reconnect your ATmosphere account.' );
 	} );
 
 	test( 'an administrator with no reconnect destination gets the no-destination sentence and no link', async () => {
@@ -81,7 +81,7 @@ describe( 'ReconnectAction', () => {
 
 		expect( node.querySelector( 'a' ) ).toBeNull();
 		expect( node.textContent ).toBe(
-			'Reconnect your Bluesky account to fix this.'
+			'Reconnect your ATmosphere account to fix this.'
 		);
 	} );
 

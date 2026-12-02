@@ -90,7 +90,7 @@ class Health_Check {
 	 */
 	public static function add_tests( $tests ) {
 		$tests['direct']['atmosphere_test_connection'] = array(
-			'label' => \__( 'ATmosphere Bluesky Connection Test', 'atmosphere' ),
+			'label' => \__( 'ATmosphere Connection Test', 'atmosphere' ),
 			'test'  => array( self::class, 'test_connection' ),
 		);
 
@@ -105,7 +105,7 @@ class Health_Check {
 		 * description that makes this test useful, so it is skipped.
 		 */
 		$tests['async']['atmosphere_test_client_metadata'] = array(
-			'label'             => \__( 'ATmosphere Bluesky Reachability Test', 'atmosphere' ),
+			'label'             => \__( 'ATmosphere Reachability Test', 'atmosphere' ),
 			'test'              => self::REACHABILITY_TEST,
 			'async_direct_test' => array( self::class, 'test_client_metadata' ),
 			'skip_cron'         => true,
@@ -136,7 +136,7 @@ class Health_Check {
 	 */
 	public static function test_connection(): array {
 		$result = array(
-			'label'       => \__( 'ATmosphere is connected to Bluesky', 'atmosphere' ),
+			'label'       => \__( 'Your site is connected to the ATmosphere', 'atmosphere' ),
 			'status'      => 'good',
 			'badge'       => array(
 				'label' => \__( 'ATmosphere', 'atmosphere' ),
@@ -144,7 +144,7 @@ class Health_Check {
 			),
 			'description' => \sprintf(
 				'<p>%s</p>',
-				\__( 'Your site is connected to Bluesky and can share posts and comments.', 'atmosphere' )
+				\__( 'Your site is connected to the ATmosphere and can share posts and comments.', 'atmosphere' )
 			),
 			'actions'     => '',
 			'test'        => 'atmosphere_test_connection',
@@ -160,47 +160,47 @@ class Health_Check {
 			if ( 'signing_key' === $blocker ) {
 				$result['status']         = 'critical';
 				$result['badge']['color'] = 'red';
-				$result['label']          = \__( 'ATmosphere cannot read its Bluesky signing key', 'atmosphere' );
+				$result['label']          = \__( 'ATmosphere cannot read its signing key', 'atmosphere' );
 				$result['description']    = \sprintf(
 					'<p>%s</p>',
-					\__( 'The saved login can no longer be renewed because the key that signs in to Bluesky could not be read. This usually happens after the security keys in wp-config.php changed. Disconnect and connect again to create a new key.', 'atmosphere' )
+					\__( 'The saved login can no longer be renewed because the key that signs in to your account could not be read. This usually happens after the security keys in wp-config.php changed. Disconnect and connect again to create a new key.', 'atmosphere' )
 				);
 				$result['actions']        = self::reconnect_action();
 			} elseif ( 'client_configuration' === $blocker ) {
 				$result['status']         = 'critical';
 				$result['badge']['color'] = 'red';
-				$result['label']          = \__( 'Bluesky rejected ATmosphere’s OAuth client configuration', 'atmosphere' );
+				$result['label']          = \__( 'Your account’s server rejected this site’s login setup', 'atmosphere' );
 				$result['description']    = \sprintf(
 					'<p>%s</p>',
-					\__( 'The saved login remains available, but Bluesky rejected its latest renewal. Further down this screen, check whether Bluesky can reach ATmosphere on this site. If that check passed, it is listed under Passed tests. That check runs from your own server, so it cannot see a firewall that blocks only Bluesky, such as Cloudflare’s bot protection. Make sure security or caching software and any firewall in front of your site allow the client-metadata endpoint. A protection that cannot make an exception for it, like Bot Fight Mode on the free Cloudflare plan, has to be turned off. ATmosphere tries again on its own, and this message goes away after the next successful renewal.', 'atmosphere' )
+					\__( 'The saved login remains available, but your account’s server rejected its latest renewal. Further down this screen, check whether your account’s server can reach this site. If that check passed, it is listed under Passed tests. That check runs from your own server, so it cannot see a firewall that blocks only your account’s server, such as Cloudflare’s bot protection. Make sure security or caching software and any firewall in front of your site allow the client-metadata endpoint. A protection that cannot make an exception for it, like Bot Fight Mode on the free Cloudflare plan, has to be turned off. ATmosphere tries again on its own, and this message goes away after the next successful renewal.', 'atmosphere' )
 				);
 			} elseif ( self::renewal_is_failing( $status ) ) {
 				$result['status']         = 'recommended';
 				$result['badge']['color'] = 'orange';
-				$result['label']          = \__( 'ATmosphere could not renew its Bluesky login recently', 'atmosphere' );
+				$result['label']          = \__( 'ATmosphere could not renew its login recently', 'atmosphere' );
 				$result['description']    = \sprintf(
 					'<p>%s</p>',
-					\__( 'This site is still connected, but its latest attempt to renew the saved Bluesky login failed. If this keeps happening the login will expire. The Info tab lists the error under Last Login Renewal.', 'atmosphere' )
+					\__( 'This site is still connected, but its latest attempt to renew the saved login failed. If this keeps happening the login will expire. The Info tab lists the error under Last Login Renewal.', 'atmosphere' )
 				);
 			} elseif ( self::renewal_is_stale( $status ) ) {
 				$result['status']         = 'recommended';
 				$result['badge']['color'] = 'orange';
-				$result['label']          = \__( 'ATmosphere has not renewed its Bluesky login recently', 'atmosphere' );
+				$result['label']          = \__( 'ATmosphere has not renewed its login recently', 'atmosphere' );
 				$result['description']    = \sprintf(
 					'<p>%s</p>',
 					\sprintf(
 						/* translators: %s: human-readable duration, e.g. "1 day". */
-						\__( 'This site is still connected, but its saved Bluesky login has not been renewed for more than %s. Configure a real server cron to run WordPress scheduled tasks so the connection does not expire while the site has little traffic.', 'atmosphere' ),
+						\__( 'This site is still connected, but its saved login has not been renewed for more than %s. Configure a real server cron to run WordPress scheduled tasks so the connection does not expire while the site has little traffic.', 'atmosphere' ),
 						\human_time_diff( \time() - self::RENEWAL_STALE_AFTER )
 					)
 				);
 			} elseif ( is_legacy_connection() ) {
 				$result['status']         = 'recommended';
 				$result['badge']['color'] = 'orange';
-				$result['label']          = \__( 'ATmosphere still uses the older Bluesky login', 'atmosphere' );
+				$result['label']          = \__( 'ATmosphere still uses the older login', 'atmosphere' );
 				$result['description']    = \sprintf(
 					'<p>%s</p>',
-					\__( 'This login expires every two weeks. Disconnect and connect again once to switch to the longer-lasting Bluesky login.', 'atmosphere' )
+					\__( 'This login expires every two weeks. Disconnect and connect again once to switch to the longer-lasting login.', 'atmosphere' )
 				);
 				$result['actions']        = self::reconnect_action();
 			}
@@ -218,10 +218,10 @@ class Health_Check {
 
 		if ( 'never_connected' === $state ) {
 			$result['status']      = 'recommended';
-			$result['label']       = \__( 'ATmosphere is not connected to Bluesky yet', 'atmosphere' );
+			$result['label']       = \__( 'Your site is not connected to the ATmosphere yet', 'atmosphere' );
 			$result['description'] = \sprintf(
 				'<p>%s</p>',
-				\__( 'Connect a Bluesky account to start sharing posts and comments.', 'atmosphere' )
+				\__( 'Connect an ATmosphere account to start sharing posts and comments.', 'atmosphere' )
 			);
 
 			return $result;
@@ -229,10 +229,10 @@ class Health_Check {
 
 		if ( 'disconnected' === $state ) {
 			$result['status']      = 'recommended';
-			$result['label']       = \__( 'ATmosphere is disconnected from Bluesky', 'atmosphere' );
+			$result['label']       = \__( 'Your site is disconnected from the ATmosphere', 'atmosphere' );
 			$result['description'] = \sprintf(
 				'<p>%s</p>',
-				\__( 'You disconnected this site from Bluesky. New posts and comments will not be shared until you reconnect.', 'atmosphere' )
+				\__( 'You disconnected this site from the ATmosphere. New posts and comments will not be shared until you reconnect.', 'atmosphere' )
 			);
 
 			return $result;
@@ -240,7 +240,7 @@ class Health_Check {
 
 		$result['status']         = 'critical';
 		$result['badge']['color'] = 'red';
-		$result['label']          = \__( 'ATmosphere needs to be reconnected to Bluesky', 'atmosphere' );
+		$result['label']          = \__( 'Your site needs to be reconnected to the ATmosphere', 'atmosphere' );
 		$result['description']    = self::reauth_description();
 
 		return $result;
@@ -296,7 +296,7 @@ class Health_Check {
 		$url = Client::client_id();
 
 		$result = array(
-			'label'       => \__( 'Bluesky can reach ATmosphere on this site', 'atmosphere' ),
+			'label'       => \__( 'Your account’s server can reach this site', 'atmosphere' ),
 			'status'      => 'good',
 			'badge'       => array(
 				'label' => \__( 'ATmosphere', 'atmosphere' ),
@@ -304,7 +304,7 @@ class Health_Check {
 			),
 			'description' => \sprintf(
 				'<p>%s</p>',
-				\__( 'When you connect, Bluesky reads a small file from this site to identify it. That file is available.', 'atmosphere' )
+				\__( 'When you connect, your account’s server reads a small file from this site to identify it. That file is available.', 'atmosphere' )
 			),
 			'actions'     => '',
 			'test'        => 'atmosphere_test_client_metadata',
@@ -320,10 +320,10 @@ class Health_Check {
 		if ( 'https' !== \wp_parse_url( \home_url(), \PHP_URL_SCHEME ) ) {
 			$result['status']         = 'critical';
 			$result['badge']['color'] = 'red';
-			$result['label']          = \__( 'Bluesky cannot reach ATmosphere on this site', 'atmosphere' );
+			$result['label']          = \__( 'Your account’s server cannot reach this site', 'atmosphere' );
 			$result['description']    = \sprintf(
 				'<p>%s</p>',
-				\esc_html__( 'Bluesky requires your site to use HTTPS before it can connect. Once your site is served over HTTPS, connect again.', 'atmosphere' )
+				\esc_html__( 'The ATmosphere requires your site to use HTTPS before it can connect. Once your site is served over HTTPS, connect again.', 'atmosphere' )
 			);
 
 			return $result;
@@ -362,7 +362,7 @@ class Health_Check {
 			if ( self::behind_cloudflare( $response ) ) {
 				$result['description'] .= \sprintf(
 					'<p>%s</p>',
-					\esc_html__( 'This site is served through Cloudflare. This check runs from your own server, so it passes even when Cloudflare’s bot protection blocks Bluesky. If your Bluesky login stops renewing, check that protection.', 'atmosphere' )
+					\esc_html__( 'This site is served through Cloudflare. This check runs from your own server, so it passes even when Cloudflare’s bot protection blocks your account’s server. If your login stops renewing, check that protection.', 'atmosphere' )
 				) . $cloudflare_advice;
 			}
 
@@ -389,7 +389,7 @@ class Health_Check {
 					'<p>%1$s</p><p>%2$s</p><p><code>%3$s</code></p>',
 					\sprintf(
 						/* translators: %s: the client metadata URL. */
-						\esc_html__( 'When you connect, Bluesky fetches %s from this site and checks its certificate. From this server the certificate could not be validated. If it is valid for visitors, Bluesky will accept it and you can ignore this.', 'atmosphere' ),
+						\esc_html__( 'When you connect, your account’s server fetches %s from this site and checks its certificate. From this server the certificate could not be validated. If it is valid for visitors, your account’s server will accept it and you can ignore this.', 'atmosphere' ),
 						'<code>' . \esc_html( $url ) . '</code>'
 					),
 					\esc_html__( 'The validation error was:', 'atmosphere' ),
@@ -402,12 +402,12 @@ class Health_Check {
 
 		$result['status']         = 'critical';
 		$result['badge']['color'] = 'red';
-		$result['label']          = \__( 'Bluesky cannot reach ATmosphere on this site', 'atmosphere' );
+		$result['label']          = \__( 'Your account’s server cannot reach this site', 'atmosphere' );
 		$result['description']    = \sprintf(
 			'<p>%1$s</p><p>%2$s</p><p><code>%3$s</code></p><p>%4$s</p>',
 			\sprintf(
 				/* translators: %s: the client metadata URL. */
-				\esc_html__( 'When you connect, Bluesky fetches %s from this site to identify it. That request fails, so connecting cannot work.', 'atmosphere' ),
+				\esc_html__( 'When you connect, your account’s server fetches %s from this site to identify it. That request fails, so connecting cannot work.', 'atmosphere' ),
 				'<code>' . \esc_html( $url ) . '</code>'
 			),
 			\esc_html__( 'If a security plugin limits which plugins may use the REST API, allow ATmosphere. The response was:', 'atmosphere' ),
@@ -528,7 +528,7 @@ class Health_Check {
 			),
 			'description' => \sprintf(
 				'<p>%s</p>',
-				\__( 'Your Bluesky connection allows ATmosphere to set who can reply to a shared post.', 'atmosphere' )
+				\__( 'Your connection allows ATmosphere to set who can reply to a shared post on Bluesky.', 'atmosphere' )
 			),
 			'actions'     => '',
 			'test'        => 'atmosphere_test_threadgate_scope',
@@ -542,7 +542,7 @@ class Health_Check {
 		$result['label']       = \__( 'ATmosphere needs a reconnect to restrict replies on Bluesky', 'atmosphere' );
 		$result['description'] = \sprintf(
 			'<p>%s</p>',
-			\__( 'This site connected to Bluesky before reply restrictions were available. Posts still share as usual, but any reply restriction you set is skipped until you reconnect your account.', 'atmosphere' )
+			\__( 'This site connected before reply restrictions were available. Posts still share as usual, but any reply restriction you set is skipped until you reconnect your account.', 'atmosphere' )
 		);
 		$result['actions']     = \sprintf(
 			'<p><a href="%s">%s</a></p>',
@@ -597,7 +597,7 @@ class Health_Check {
 		return \sprintf(
 			'<p><a href="%s">%s</a></p>',
 			\esc_url( $reconnect_url ),
-			\esc_html__( 'Manage your Bluesky connection', 'atmosphere' )
+			\esc_html__( 'Manage your ATmosphere connection', 'atmosphere' )
 		);
 	}
 
@@ -702,7 +702,7 @@ class Health_Check {
 		$description = \sprintf(
 			'<p>%s %s</p>',
 			reauth_reason_lead(),
-			\__( 'Reconnect your Bluesky account to resume sharing.', 'atmosphere' )
+			\__( 'Reconnect your ATmosphere account to resume sharing.', 'atmosphere' )
 		);
 
 		if ( Client::REAUTH_REASON_KEY_CHANGED !== get_reauth_reason() ) {

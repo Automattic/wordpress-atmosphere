@@ -449,7 +449,7 @@ class Pre_Publish_Controller extends \WP_REST_Controller {
 
 			return array(
 				'will_publish' => false,
-				'reason'       => \__( 'Your site isn’t connected to Bluesky yet.', 'atmosphere' ),
+				'reason'       => \__( 'Your site isn’t connected to the ATmosphere yet.', 'atmosphere' ),
 			);
 		}
 

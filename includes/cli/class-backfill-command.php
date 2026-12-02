@@ -123,7 +123,7 @@ class Backfill_Command extends \WP_CLI_Command {
 		$supported = get_supported_post_types();
 
 		if ( empty( $supported ) ) {
-			\WP_CLI::warning( \__( 'No post types are configured to sync to AT Protocol. Nothing to do.', 'atmosphere' ) );
+			\WP_CLI::warning( \__( 'No post types are configured to publish to the ATmosphere. Nothing to do.', 'atmosphere' ) );
 			return;
 		}
 
@@ -175,7 +175,7 @@ class Backfill_Command extends \WP_CLI_Command {
 				\WP_CLI::error(
 					\sprintf(
 						/* translators: 1: requested post type slug, 2: comma-separated list of supported post type slugs. */
-						\__( 'Post type "%1$s" is not configured to sync to AT Protocol. Supported types: %2$s.', 'atmosphere' ),
+						\__( 'Post type "%1$s" is not configured to publish to the ATmosphere. Supported types: %2$s.', 'atmosphere' ),
 						$post_type_arg,
 						\implode( ', ', $supported )
 					)
@@ -235,7 +235,7 @@ class Backfill_Command extends \WP_CLI_Command {
 		 * skips this so previews still work while disconnected.
 		 */
 		if ( ! $dry_run && ! is_connected() ) {
-			\WP_CLI::error( \__( 'Not connected to AT Protocol. Connect the plugin from Settings → ATmosphere before running a backfill.', 'atmosphere' ) );
+			\WP_CLI::error( \__( 'Your site is not connected to the ATmosphere. Connect it under Settings → ATmosphere before running a backfill.', 'atmosphere' ) );
 		}
 
 		$total = \count( $post_ids );
@@ -382,7 +382,7 @@ class Backfill_Command extends \WP_CLI_Command {
 						\WP_CLI::warning(
 							\sprintf(
 								/* translators: %d: post ID. */
-								\__( 'Skipping post %d: no Bluesky publication to update.', 'atmosphere' ),
+								\__( 'Skipping post %d: no publication record to update.', 'atmosphere' ),
 								$post_id
 							)
 						);
@@ -479,7 +479,7 @@ class Backfill_Command extends \WP_CLI_Command {
 			\WP_CLI::success(
 				\sprintf(
 					/* translators: 1: number of posts that would be published, 2: total posts queued, 3: number of posts skipped. */
-					\__( 'Would publish %1$d of %2$d posts (%3$d skipped). Dry run, nothing was sent to AT Protocol.', 'atmosphere' ),
+					\__( 'Would publish %1$d of %2$d posts (%3$d skipped). Dry run, nothing was sent to the ATmosphere.', 'atmosphere' ),
 					$synced,
 					$total,
 					$skipped
@@ -581,7 +581,7 @@ class Backfill_Command extends \WP_CLI_Command {
 	 */
 	private static function abort_reason( \WP_Error $error ): ?string {
 		if ( 'atmosphere_not_connected' === $error->get_error_code() ) {
-			return \__( 'Connection to AT Protocol was lost; aborting the remaining posts.', 'atmosphere' );
+			return \__( 'The connection to the ATmosphere was lost; aborting the remaining posts.', 'atmosphere' );
 		}
 
 		foreach ( self::failure_chain( $error ) as $candidate ) {
@@ -649,12 +649,12 @@ class Backfill_Command extends \WP_CLI_Command {
 		$reset = \is_array( $data ) && ! empty( $data['reset'] ) ? (int) $data['reset'] : 0;
 
 		if ( $reset <= \time() ) {
-			return \__( 'Bluesky rate limit reached; aborting the remaining posts. Re-run the same command later and it will continue where this run stopped.', 'atmosphere' );
+			return \__( 'ATmosphere rate limit reached; aborting the remaining posts. Re-run the same command later and it will continue where this run stopped.', 'atmosphere' );
 		}
 
 		return \sprintf(
 			/* translators: %s: human-readable duration, e.g. "34 mins". */
-			\__( 'Bluesky rate limit reached; aborting the remaining posts. The limit resets in about %s. Re-run the same command then and it will continue where this run stopped.', 'atmosphere' ),
+			\__( 'ATmosphere rate limit reached; aborting the remaining posts. The limit resets in about %s. Re-run the same command then and it will continue where this run stopped.', 'atmosphere' ),
 			\human_time_diff( \time(), $reset )
 		);
 	}

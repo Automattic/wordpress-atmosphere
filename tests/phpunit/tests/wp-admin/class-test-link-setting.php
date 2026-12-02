@@ -132,7 +132,7 @@ class Test_Link_Setting extends \WP_UnitTestCase {
 
 		$html = $this->render();
 
-		$this->assertStringContainsString( 'Because your Bluesky handle is your domain', $html );
+		$this->assertStringContainsString( 'Because your handle is your domain', $html );
 		$this->assertStringNotContainsString( 'would line up more neatly', $html );
 	}
 

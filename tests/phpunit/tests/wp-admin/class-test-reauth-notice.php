@@ -94,7 +94,7 @@ class Test_Reauth_Notice extends WP_UnitTestCase {
 			'Operator-initiated disconnect must render the "disconnected" heading, not the session-expired heading.'
 		);
 		$this->assertStringContainsString(
-			'ATmosphere is disconnected from Bluesky.',
+			'Your site is disconnected from the ATmosphere.',
 			$html,
 			'Operator-initiated disconnect must render the disconnect body copy.'
 		);
@@ -227,7 +227,7 @@ class Test_Reauth_Notice extends WP_UnitTestCase {
 
 		$html = $this->capture_notice();
 
-		$this->assertStringContainsString( 'uses your Bluesky connection', $html );
+		$this->assertStringContainsString( 'uses your ATmosphere connection', $html );
 		$this->assertStringNotContainsString( 'New posts and comments', $html );
 
 		\delete_option( 'atmosphere_auto_publish' );
@@ -300,7 +300,7 @@ class Test_Reauth_Notice extends WP_UnitTestCase {
 		$html = $this->capture_notice();
 
 		$this->assertStringContainsString(
-			'Your site’s security keys have changed, so ATmosphere can no longer read its saved Bluesky login. This happens after a migration, or when a security plugin rotates them on a schedule.',
+			'Your site’s security keys have changed, so ATmosphere can no longer read its saved login. This happens after a migration, or when a security plugin rotates them on a schedule.',
 			$html,
 			'The notice must render the key-rotation cause sentence verbatim, matching the shared reauth-lead helper.'
 		);
