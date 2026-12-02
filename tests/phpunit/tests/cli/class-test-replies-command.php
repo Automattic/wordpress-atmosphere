@@ -66,7 +66,7 @@ class Test_Replies_Command extends \WP_UnitTestCase {
 			( new Replies_Command() )->backfill( array( (string) $post_id ), array() );
 			$this->fail( 'Expected WP_CLI_Halt when disconnected.' );
 		} catch ( \WP_CLI_Halt $error ) {
-			$this->assertStringContainsString( 'Not connected to AT Protocol', $error->getMessage() );
+			$this->assertStringContainsString( 'not connected to the ATmosphere', $error->getMessage() );
 		}
 	}
 

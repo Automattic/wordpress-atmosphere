@@ -103,7 +103,7 @@ class Test_Block_Editor extends \WP_UnitTestCase {
 		$data = $this->script_data();
 
 		$this->assertFalse( $data['shareStatus']['can_share'] );
-		$this->assertSame( 'Your Bluesky session has expired.', $data['shareStatus']['message'] );
+		$this->assertSame( 'Your ATmosphere session has expired.', $data['shareStatus']['message'] );
 	}
 
 	/**
@@ -133,7 +133,7 @@ class Test_Block_Editor extends \WP_UnitTestCase {
 
 		$this->assertFalse( $data['shareStatus']['can_share'] );
 		$this->assertFalse( $data['canManage'] );
-		$this->assertSame( 'Your site’s Bluesky connection needs attention.', $data['shareStatus']['message'] );
+		$this->assertSame( 'Your site’s ATmosphere connection needs attention.', $data['shareStatus']['message'] );
 	}
 
 	/**
@@ -150,7 +150,7 @@ class Test_Block_Editor extends \WP_UnitTestCase {
 		$data = $this->script_data();
 
 		$this->assertFalse( $data['shareStatus']['can_share'] );
-		$this->assertSame( 'ATmosphere is disconnected from Bluesky.', $data['shareStatus']['message'] );
+		$this->assertSame( 'Your site is disconnected from the ATmosphere.', $data['shareStatus']['message'] );
 	}
 
 	/**
@@ -297,7 +297,7 @@ class Test_Block_Editor extends \WP_UnitTestCase {
 
 		$this->assertFalse( $data['shareStatus']['can_share'] );
 		$this->assertSame(
-			'Automatic publishing to Bluesky is turned off in settings.',
+			'Automatic publishing to the ATmosphere is turned off in settings.',
 			$data['shareStatus']['message']
 		);
 	}

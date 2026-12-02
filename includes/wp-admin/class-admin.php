@@ -432,7 +432,7 @@ class Admin {
 
 		self::store_oauth_notice(
 			'success',
-			\__( 'Successfully connected to AT Protocol.', 'atmosphere' )
+			\__( 'Your site is connected to the ATmosphere.', 'atmosphere' )
 		);
 
 		\wp_safe_redirect( \add_query_arg( 'connected', '1', $destination ) );
@@ -611,7 +611,7 @@ class Admin {
 		\add_settings_error(
 			'atmosphere',
 			'disconnected',
-			\__( 'Disconnected from AT Protocol.', 'atmosphere' ),
+			\__( 'Your site is disconnected from the ATmosphere.', 'atmosphere' ),
 			'info'
 		);
 		\set_transient( 'settings_errors', \get_settings_errors(), 30 );
@@ -646,7 +646,7 @@ class Admin {
 		\printf(
 			'<div class="notice notice-info"><p><strong>%1$s</strong> %2$s</p></div>',
 			\esc_html__( 'Reply restrictions need a reconnect.', 'atmosphere' ),
-			\esc_html__( 'This site connected to Bluesky before reply restrictions were available. Posts still share as usual. Reconnect your account below to turn restrictions on.', 'atmosphere' )
+			\esc_html__( 'This site connected before reply restrictions were available. Posts still share as usual. Reconnect your account below to turn restrictions on.', 'atmosphere' )
 		);
 	}
 
@@ -664,7 +664,7 @@ class Admin {
 			return \__( 'New posts and comments will not publish until the connection is restored.', 'atmosphere' );
 		}
 
-		return \__( 'Anything on this site that uses your Bluesky connection will stop working until it is restored.', 'atmosphere' );
+		return \__( 'Anything on this site that uses your ATmosphere connection will stop working until it is restored.', 'atmosphere' );
 	}
 
 	/**
@@ -693,11 +693,11 @@ class Admin {
 		$can_manage = \current_user_can( 'manage_options' );
 
 		if ( 'signing_key' === $blocker ) {
-			$lead = \__( 'ATmosphere cannot read the key it uses to sign in to Bluesky, so the saved login cannot be renewed. This usually happens after the security keys in wp-config.php changed.', 'atmosphere' );
+			$lead = \__( 'ATmosphere cannot read the key it uses to sign in to your account, so the saved login cannot be renewed. This usually happens after the security keys in wp-config.php changed.', 'atmosphere' );
 			$fix  = \__( 'Disconnect and connect again to create a new key.', 'atmosphere' );
 		} else {
-			$lead = \__( 'Bluesky rejected this site’s login setup when ATmosphere tried to renew the saved login.', 'atmosphere' );
-			$fix  = \__( 'Site Health explains what Bluesky objected to.', 'atmosphere' );
+			$lead = \__( 'Your account’s server rejected this site’s login setup when ATmosphere tried to renew the saved login.', 'atmosphere' );
+			$fix  = \__( 'Site Health explains what was objected to.', 'atmosphere' );
 		}
 
 		if ( ! $can_manage ) {
@@ -715,7 +715,7 @@ class Admin {
 		?>
 		<div class="notice notice-warning is-dismissible">
 			<p>
-				<strong><?php \esc_html_e( 'ATmosphere: Bluesky login cannot be renewed', 'atmosphere' ); ?></strong>
+				<strong><?php \esc_html_e( 'ATmosphere: login cannot be renewed', 'atmosphere' ); ?></strong>
 			</p>
 			<p>
 				<?php
@@ -797,7 +797,7 @@ class Admin {
 		 * the consequence and no subject.
 		 */
 		if ( '' === $lead ) {
-			$lead = \__( 'Your site’s Bluesky connection needs attention.', 'atmosphere' );
+			$lead = \__( 'Your site’s ATmosphere connection needs attention.', 'atmosphere' );
 		}
 
 		$consequence = self::connection_consequence();
@@ -811,7 +811,7 @@ class Admin {
 		if ( ! $can_manage ) {
 			$action = \__( 'Ask an administrator to reconnect it.', 'atmosphere' );
 		} elseif ( '' === $reconnect_url ) {
-			$action = \__( 'Reconnect your Bluesky account to fix this.', 'atmosphere' );
+			$action = \__( 'Reconnect your ATmosphere account to fix this.', 'atmosphere' );
 		} else {
 			$action = \sprintf(
 				/* translators: %s: URL to reconnect the Bluesky account. */

@@ -1371,7 +1371,7 @@ class Test_Functions extends \WP_UnitTestCase {
 		);
 
 		$this->assertSame(
-			'Your site’s Bluesky connection needs attention.',
+			'Your site’s ATmosphere connection needs attention.',
 			reauth_lead_for_current_user()
 		);
 
@@ -1395,7 +1395,7 @@ class Test_Functions extends \WP_UnitTestCase {
 		);
 
 		$this->assertSame(
-			'Your Bluesky session has expired.',
+			'Your ATmosphere session has expired.',
 			reauth_lead_for_current_user()
 		);
 
@@ -1414,7 +1414,7 @@ class Test_Functions extends \WP_UnitTestCase {
 		\update_option( Client::DISCONNECTED_OPTION, true );
 
 		$this->assertSame(
-			'ATmosphere is disconnected from Bluesky.',
+			'Your site is disconnected from the ATmosphere.',
 			reauth_lead_for_current_user()
 		);
 

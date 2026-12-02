@@ -831,15 +831,15 @@ function get_reauth_reason(): string {
 function reauth_reason_lead(): string {
 	switch ( get_reauth_reason() ) {
 		case Client::REAUTH_REASON_KEY_CHANGED:
-			return \__( 'Your site’s security keys have changed, so ATmosphere can no longer read its saved Bluesky login. This happens after a migration, or when a security plugin rotates them on a schedule.', 'atmosphere' );
+			return \__( 'Your site’s security keys have changed, so ATmosphere can no longer read its saved login. This happens after a migration, or when a security plugin rotates them on a schedule.', 'atmosphere' );
 		case Client::REAUTH_REASON_DECRYPT_FAILED:
-			return \__( 'ATmosphere can no longer read its saved Bluesky login.', 'atmosphere' );
+			return \__( 'ATmosphere can no longer read its saved login.', 'atmosphere' );
 		case Client::REAUTH_REASON_CLIENT_ID_CHANGED:
-			return \__( 'Your site’s address has changed, so Bluesky no longer recognizes it.', 'atmosphere' );
+			return \__( 'Your site’s address has changed, so your account’s server no longer recognizes it.', 'atmosphere' );
 		case Client::REAUTH_REASON_ACCOUNT_MISMATCH:
 			return \__( 'The server that hosts your ATmosphere account answered for a different account.', 'atmosphere' );
 		default:
-			return \__( 'Your Bluesky session has expired.', 'atmosphere' );
+			return \__( 'Your ATmosphere session has expired.', 'atmosphere' );
 	}
 }
 
@@ -874,11 +874,11 @@ function reauth_lead_for_current_user(): string {
 			return '';
 		}
 
-		return \__( 'ATmosphere is disconnected from Bluesky.', 'atmosphere' );
+		return \__( 'Your site is disconnected from the ATmosphere.', 'atmosphere' );
 	}
 
 	if ( ! $can_manage ) {
-		return \__( 'Your site’s Bluesky connection needs attention.', 'atmosphere' );
+		return \__( 'Your site’s ATmosphere connection needs attention.', 'atmosphere' );
 	}
 
 	return reauth_reason_lead();
@@ -943,8 +943,8 @@ function share_status(): array {
 			&& ! is_connection_only_mode();
 
 		$reason = $owner_turned_it_off
-			? \__( 'Automatic publishing to Bluesky is turned off in settings.', 'atmosphere' )
-			: \__( 'Automatic publishing to Bluesky is turned off by another plugin on this site.', 'atmosphere' );
+			? \__( 'Automatic publishing to the ATmosphere is turned off in settings.', 'atmosphere' )
+			: \__( 'Automatic publishing to the ATmosphere is turned off by another plugin on this site.', 'atmosphere' );
 
 		return array(
 			'state'           => $owner_turned_it_off ? 'sharing_off' : 'sharing_off_external',

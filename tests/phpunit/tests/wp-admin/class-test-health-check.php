@@ -205,7 +205,7 @@ class Test_Health_Check extends \WP_UnitTestCase {
 
 		$this->assertSame( 'critical', $result['status'] );
 		$this->assertStringContainsString( 'rejected', $result['label'] );
-		$this->assertStringContainsString( 'Bluesky can reach ATmosphere on this site', $result['description'] );
+		$this->assertStringContainsString( 'whether your account’s server can reach this site', $result['description'] );
 		$this->assertStringContainsString( 'goes away after the next successful renewal', $result['description'] );
 		$this->assertSame( '', $result['actions'] );
 	}
@@ -220,7 +220,7 @@ class Test_Health_Check extends \WP_UnitTestCase {
 		$result = Health_Check::test_connection();
 
 		$this->assertSame( 'recommended', $result['status'] );
-		$this->assertStringContainsString( 'older Bluesky login', $result['label'] );
+		$this->assertStringContainsString( 'older login', $result['label'] );
 		$this->assertStringContainsString( 'options-general.php?page=atmosphere', $result['actions'] );
 	}
 

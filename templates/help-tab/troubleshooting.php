@@ -15,12 +15,12 @@ $anchor_html = array(
 ?>
 
 <h2><?php \esc_html_e( 'Connecting does not work', 'atmosphere' ); ?></h2>
-<p><?php \esc_html_e( 'When you connect, Bluesky fetches a small file from your site to identify it. Your site must be served over HTTPS and reachable from the internet. If a security plugin limits which plugins may use the REST API, allow ATmosphere.', 'atmosphere' ); ?></p>
+<p><?php \esc_html_e( 'When you connect, your account’s server fetches a small file from your site to identify it. Your site must be served over HTTPS and reachable from the internet. If a security plugin limits which plugins may use the REST API, allow ATmosphere.', 'atmosphere' ); ?></p>
 <p>
 	<?php
 	\printf(
 		/* translators: %s: Site Health screen URL. */
-		\wp_kses( \__( '<a href="%s">Tools → Site Health</a> shows whether Bluesky can reach your site.', 'atmosphere' ), $anchor_html ),
+		\wp_kses( \__( '<a href="%s">Tools → Site Health</a> shows whether your account’s server can reach your site.', 'atmosphere' ), $anchor_html ),
 		\esc_url( \admin_url( 'site-health.php' ) )
 	);
 	?>
