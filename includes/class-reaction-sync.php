@@ -1723,7 +1723,7 @@ class Reaction_Sync {
 			\_doing_it_wrong(
 				__METHOD__,
 				\esc_html__( 'preprocess_comment must return the comment data array; the imported comment is saved without the filter.', 'atmosphere' ),
-				'unreleased'
+				'2.6.2'
 			);
 		}
 
@@ -1734,7 +1734,7 @@ class Reaction_Sync {
 			\_doing_it_wrong(
 				__METHOD__,
 				\esc_html__( 'preprocess_comment must leave comment_content a string; the imported comment keeps its own content.', 'atmosphere' ),
-				'unreleased'
+				'2.6.2'
 			);
 		}
 

@@ -1851,7 +1851,7 @@ class Atmosphere {
 		 * like editor notes (`note`) or WooCommerce order notes, or are
 		 * not written by the commenter, like trackbacks and pingbacks.
 		 *
-		 * @since unreleased
+		 * @since 2.6.2
 		 *
 		 * @param string[] $types Publishable comment types. `''` is a comment saved before WordPress 5.5.
 		 */
