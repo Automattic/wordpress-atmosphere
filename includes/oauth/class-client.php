@@ -197,7 +197,7 @@ class Client {
 	 * Reauth reason: a refresh returned tokens for a different account
 	 * than the connected one.
 	 *
-	 * @since unreleased
+	 * @since 2.6.2
 	 *
 	 * @var string
 	 */

@@ -4,7 +4,7 @@ Tags: at-protocol, bluesky, connector, atproto, crossposting
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 2.6.1
+Stable tag: 2.6.2
 License: GPL-2.0-or-later
 License URI: https://spdx.org/licenses/GPL-2.0-or-later.html
 
@@ -123,6 +123,18 @@ These addresses need pretty permalinks turned on under **Settings → Permalinks
 Not at this time. ATmosphere is designed for a single WordPress site. On a Network-activated install only the current site's data is read and written, and uninstall only cleans the current site — credentials and records on other sites in the network are left intact.
 
 == Changelog ==
+
+### 2.6.2 - 2026-12-02
+#### Security
+- Connecting your account now stops with an error when you sign in with a different account than the one you entered, instead of connecting the wrong one.
+- Error messages from Bluesky servers are now shown as plain text on the settings page, so a server can no longer place markup or scripts in them.
+- Only regular comments are shared to Bluesky as replies. Private notes in the editor and other special comment types, like order notes, are no longer shared.
+- Replies imported from Bluesky are now checked by your anti-spam plugin, like Akismet, and their links are marked as user content (nofollow).
+- The custom Bluesky text and sharing settings of a post are now only visible to people who can edit the post, also on password-protected posts.
+- With the Markdown content format, content that is hidden on your site, like shortcode content for members, is no longer published.
+
+#### Fixed
+- New likes, reposts and replies from Bluesky no longer stop arriving for hours or days when someone removes their latest like or reply.
 
 ### 2.6.1 - 2026-11-18
 #### Changed
