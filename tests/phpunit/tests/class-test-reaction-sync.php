@@ -3737,7 +3737,7 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 	/**
 	 * Resolve an author with a successful getProfile and the given DID document.
 	 *
-	 * @param string $pds_endpoint PDS endpoint the DID document names.
+	 * @param string $pds_endpoint PDS endpoint the DID document names, or '' when the DID document can't be fetched.
 	 * @return array The resolved profile.
 	 */
 	private function resolve_author_with_pds( string $pds_endpoint ): array {
@@ -3763,6 +3763,14 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 				'headers'  => new \WpOrg\Requests\Utility\CaseInsensitiveDictionary( array() ),
 				'body'     => (string) \wp_json_encode( $body ),
 			);
+
+			if ( 'https://plc.directory/did:plc:mallory' === $url && '' === $pds_endpoint ) {
+				return array(
+					'response' => array( 'code' => 503 ),
+					'headers'  => new \WpOrg\Requests\Utility\CaseInsensitiveDictionary( array() ),
+					'body'     => '',
+				);
+			}
 
 			if ( 'https://plc.directory/did:plc:mallory' === $url ) {
 				return $json(
@@ -3812,6 +3820,32 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 
 		$this->assertSame( '203.0.113.9', $profile['pds_ip'] );
 		\delete_transient( 'atmosphere_pds_ip_' . \md5( 'pds.example.net' ) );
+	}
+
+	/**
+	 * A PDS host is cached by its normalised name, so one host has one entry.
+	 */
+	public function test_resolve_author_normalises_the_pds_host() {
+		\set_transient( 'atmosphere_pds_ip_' . \md5( 'pds.example.net' ), '203.0.113.9', \DAY_IN_SECONDS );
+
+		$profile = $this->resolve_author_with_pds( 'https://PDS.Example.NET./' );
+
+		$this->assertSame( '203.0.113.9', $profile['pds_ip'] );
+		\delete_transient( 'atmosphere_pds_ip_' . \md5( 'pds.example.net' ) );
+	}
+
+	/**
+	 * When the DID document can't be fetched, the profile is not cached, so
+	 * the next reply tries the IP again instead of an hour without one.
+	 */
+	public function test_resolve_author_does_not_cache_a_failed_did_lookup() {
+		\delete_transient( 'atmosphere_profile_' . \md5( 'did:plc:mallory' ) );
+
+		$profile = $this->resolve_author_with_pds( '' );
+
+		$this->assertSame( '', $profile['pds_ip'] );
+		$this->assertSame( 'mallory.test', $profile['handle'] );
+		$this->assertFalse( \get_transient( 'atmosphere_profile_' . \md5( 'did:plc:mallory' ) ) );
 	}
 
 	/**
@@ -3894,12 +3928,23 @@ class Test_Reaction_Sync extends WP_UnitTestCase {
 		);
 
 		$http = static function ( $response, $args, $url ) {
-			// The DID document for the PDS IP: not found, so the profile has no IP.
+			// The DID document for the PDS IP: a PDS on localhost, so the profile has no IP.
 			if ( \str_starts_with( $url, 'https://plc.directory/' ) ) {
 				return array(
-					'response' => array( 'code' => 404 ),
+					'response' => array( 'code' => 200 ),
 					'headers'  => new \WpOrg\Requests\Utility\CaseInsensitiveDictionary( array() ),
-					'body'     => '',
+					'body'     => (string) \wp_json_encode(
+						array(
+							'id'      => 'did:plc:mallory',
+							'service' => array(
+								array(
+									'id'              => '#atproto_pds',
+									'type'            => 'AtprotoPersonalDataServer',
+									'serviceEndpoint' => 'https://localhost',
+								),
+							),
+						)
+					),
 				);
 			}
 

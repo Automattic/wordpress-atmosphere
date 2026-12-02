@@ -179,6 +179,9 @@ foreach ( $atmosphere_transients as $atmosphere_transient ) {
  *  - atmosphere_profile_<md5>       — reaction-sync profile cache
  *    written by `Reaction_Sync::resolve_author()`. No constant —
  *    grep for `atmosphere_profile_` in includes/.
+ *  - atmosphere_pds_ip_<md5>        — IP of an author's PDS host,
+ *    written by `Reaction_Sync::resolve_pds_ip()`. No constant —
+ *    grep for `atmosphere_pds_ip_` in includes/.
  *  - atmosphere_last_seen_own_<col> — reaction-sync watermarks per
  *    collection (likes, reposts, posts). Wildcard MUST stay in
  *    lock-step with `Reaction_Sync::OPTION_LAST_SEEN_OWN_PREFIX`
@@ -197,9 +200,9 @@ foreach ( $atmosphere_transients as $atmosphere_transient ) {
  * queries below return zero rows on those installs, and the only
  * dynamic transients that get cleaned are the ones the cache layer
  * has already evicted to the database. The remaining keys age out
- * naturally on their TTL (DPoP nonces: 5 min; profile cache: 1 hr)
+ * naturally on their TTL (DPoP nonces: 5 min; profile cache: 1 hr; PDS IP: 1 day)
  * and contain no decryptable secrets — DPoP nonces are server-issued
- * opaque tokens, profile data is public — so the residual is
+ * opaque tokens, profile data and PDS IPs are public — so the residual is
  * acceptable. If a future dynamic-key transient is long-lived or
  * holds secret material, switch to a write-time registry pattern.
  */
@@ -210,6 +213,8 @@ $atmosphere_transient_rows = $wpdb->get_col(
 	    OR option_name LIKE '\_transient\_timeout\_atmo\_dpop\_nonce\_%'
 	    OR option_name LIKE '\_transient\_atmosphere\_profile\_%'
 	    OR option_name LIKE '\_transient\_timeout\_atmosphere\_profile\_%'
+	    OR option_name LIKE '\_transient\_atmosphere\_pds\_ip\_%'
+	    OR option_name LIKE '\_transient\_timeout\_atmosphere\_pds\_ip\_%'
 	    OR option_name LIKE '\_transient\_atmosphere\_oauth\_%'
 	    OR option_name LIKE '\_transient\_timeout\_atmosphere\_oauth\_%'"
 );

@@ -1863,13 +1863,15 @@ class Reaction_Sync {
 	 * private or reserved address gives no IP.
 	 *
 	 * @param string $did Author DID.
-	 * @return string Public IP address, or '' when it can't be resolved.
+	 * @return string|null Public IP address, '' when there is none, or null
+	 *                     when the DID document could not be fetched (worth
+	 *                     trying again soon).
 	 */
-	private static function resolve_pds_ip( string $did ): string {
+	private static function resolve_pds_ip( string $did ): ?string {
 		$did_doc = Resolver::resolve_did( $did );
 
 		if ( \is_wp_error( $did_doc ) ) {
-			return '';
+			return null;
 		}
 
 		$pds = Resolver::pds_from_did_doc( $did_doc );
@@ -1878,7 +1880,7 @@ class Reaction_Sync {
 			return '';
 		}
 
-		$host = (string) \wp_parse_url( $pds, PHP_URL_HOST );
+		$host = \rtrim( \strtolower( (string) \wp_parse_url( $pds, PHP_URL_HOST ) ), '.' );
 
 		if ( '' === $host ) {
 			return '';
@@ -1958,14 +1960,19 @@ class Reaction_Sync {
 		$name   = \sanitize_text_field( $result['displayName'] ?? '' );
 		$avatar = $result['avatar'] ?? '';
 
+		$pds_ip = self::resolve_pds_ip( $did );
+
 		$profile = array(
 			'name'   => '' !== $name ? $name : $handle,
 			'handle' => $handle,
 			'avatar' => \is_string( $avatar ) ? \esc_url_raw( $avatar ) : '',
-			'pds_ip' => self::resolve_pds_ip( $did ),
+			'pds_ip' => (string) $pds_ip,
 		);
 
-		\set_transient( $cache_key, $profile, HOUR_IN_SECONDS );
+		// Without the DID document, the next reply tries again instead of an hour without an IP.
+		if ( null !== $pds_ip ) {
+			\set_transient( $cache_key, $profile, HOUR_IN_SECONDS );
+		}
 
 		return $profile;
 	}
