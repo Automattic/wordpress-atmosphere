@@ -4,10 +4,6 @@
 
 Applies to: any added or changed `apply_filters()`, `do_action()` or `add_filter()` call
 
-## Past issues
-
-- **Type confusion through filters** (ActivityPub): third-party plugins returned `null` into filters that expected arrays, which caused a class of `array_keys(null)` fatals. The same pattern can break ATmosphere.
-
 ## Rules
 
 - Catalog the `atmosphere_` filters and actions the change adds or touches, and name the ones that could weaken a security check if hooked (disabling an auth check, changing token handling).

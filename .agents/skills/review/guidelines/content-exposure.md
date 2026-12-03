@@ -4,18 +4,6 @@ Which posts may reach the PDS or a public surface, and what happens when a post 
 
 Applies to: `includes/class-publisher.php`, `includes/class-backfill.php`, `includes/class-post-types.php`, `includes/transformer/**`, `includes/rest/**`, `includes/class-atmosphere.php`, `includes/class-reaction-sync.php`, `templates/**`
 
-## Past issues
-
-- **Write side effects on a read-only GET** (#165 review): `Document::transform()` / `Publication::transform()` uploaded uncached cover-image and site-icon blobs to the PDS, and wrote attachment meta, when a preview rendered them.
-- **Request-scoped constant outliving its branch** (#170 review): `REST_REQUEST` was defined before routing, so early-`return` branches left it defined for the rest of the page render and silently changed unrelated plugins' behavior.
-- **Generic capability on the preview** (#170 review): see "Object-level capabilities" in `authorization.md`.
-
-From the ActivityPub plugin. These are not confirmed ATmosphere bugs; they are regression classes to check whenever ATmosphere touches publishing, deletion, previews, public endpoints or transformers.
-
-- **Public to password-protected** (ActivityPub, 2026): a federated public post that became password-protected kept exposing its content. The scheduler treated the save as an Update, content helpers read raw `post_content` / `post_excerpt`, and public representations reused lifecycle gates meant for Delete delivery.
-- **Non-public status on content negotiation** (ActivityPub, 2026): posts moved to draft, pending, private, trash or a custom non-public status stayed renderable while waiting for Delete delivery.
-- **Snapshots keep the leak** (ActivityPub): outbox snapshots froze leaked Update activities. ATmosphere writes to a PDS instead, and the same rule holds: once protected text, excerpts, embeds, thumbnails, tags, `site.standard.document#textContent` or parsed `content` are written, the leak persists remotely until an explicit update or delete removes it. Later WordPress visibility checks do not undo it.
-
 ## What may be published
 
 - Only published posts reach the PDS: no drafts, private, password-protected or trashed posts.

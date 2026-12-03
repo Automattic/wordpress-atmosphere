@@ -171,10 +171,9 @@ Skills are complex procedures loaded on demand. Canonical files live in `.agents
 | **test** | Writing tests, debugging failures, test patterns. |
 | **pr** | Creating or reviewing pull requests. Invoke before any PR creation. |
 | **release** | Creating releases, bumping versions, managing changelogs. |
-| **review** | Shared base for the code-review and security-audit agents: how to read a diff, and the per-area guidelines in `.agents/skills/review/guidelines/` to load for the changed paths. |
+| **review** | Shared base for the code-review agent: how to read a diff, and the per-area guidelines in `.agents/skills/review/guidelines/` to load for the changed paths. |
 
 | Agent | Trigger |
 |-------|---------|
 | **code-review** | Auto-invoked before PR creation to review changes. |
 | **spec-check** | Audit against AT Protocol and standard.site Lexicon specs. |
-| **security-audit** | Audit for OAuth bypass, SSRF, token leakage, XSS, and DPoP issues. |

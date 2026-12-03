@@ -4,10 +4,6 @@ Who may call a route, change a setting, see a post's projected data or delete a 
 
 Applies to: `includes/rest/**`, `includes/wp-admin/**`, `includes/oauth/**`, `includes/class-atmosphere.php`, `includes/transformer/class-preview.php`
 
-## Past issues
-
-- **Generic capability on a per-object surface** (#170 review): the `?atproto` preview gated on blanket `edit_posts`, so any author could read another author's projected records, including saved custom Bluesky text that role cannot otherwise see.
-
 ## Capabilities and nonces
 
 - Admin pages check `manage_options` or the fitting capability.

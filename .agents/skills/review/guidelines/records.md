@@ -4,10 +4,6 @@ What goes into `app.bsky.feed.post` and `site.standard.document`, and what build
 
 Applies to: `includes/class-publisher.php`, `includes/transformer/**`, `includes/content-parser/**`, `includes/class-mention.php`, `includes/class-link.php`
 
-## Past issues
-
-- **Per-call egress cap read as per-publish** (#165 review, residual): `MAX_RESOLVED_HANDLES` bounds one `Facet::extract()` call, but a teaser thread re-enters `extract()` per entry and multiplies the bound (about 5 × 20 lookups per publish, each up to DNS plus a 10 s HTTPS fetch).
-
 ## Building records
 
 - Post content is sanitized before transformation.
