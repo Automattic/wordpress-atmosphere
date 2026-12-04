@@ -2854,7 +2854,7 @@ class Client {
 					)
 					: \sprintf(
 						/* translators: %s: the handle entered to connect, without the leading @. */
-						\__( 'The domain of @%s did not answer as expected. If you use your own domain as your handle, check that your site is reachable and that no firewall or CDN blocks the request.', 'atmosphere' ),
+						\__( 'The domain of @%s did not answer as expected. Check the spelling. If you use your own domain as your handle, check that the domain is online and that no firewall or CDN blocks the request.', 'atmosphere' ),
 						$handle
 					)
 			);
@@ -2885,16 +2885,20 @@ class Client {
 			case 'atmosphere_unsafe_token_endpoint':
 			case 'atmosphere_unsafe_auth_endpoint':
 			case 'atmosphere_unsafe_par_endpoint':
+				$message = \__( 'Your account’s server sent an answer ATmosphere cannot use. If you run your own server, check its sign-in setup.', 'atmosphere' );
+				break;
+
+			// Any failed status, so a short outage lands here too: say to wait first.
 			case 'atmosphere_upstream_error':
-				$message = \__( 'The server that hosts this account sent an answer ATmosphere cannot use. If you run your own server, check its sign-in setup.', 'atmosphere' );
+				$message = \__( 'Your account’s server did not answer as expected. Please try again in a few minutes. If you run your own server, check its sign-in setup.', 'atmosphere' );
 				break;
 
 			case 'atmosphere_upstream_rate_limited':
-				$message = \__( 'The server that hosts this account is busy. Please try again in a few minutes.', 'atmosphere' );
+				$message = \__( 'Your account’s server is busy. Please try again in a few minutes.', 'atmosphere' );
 				break;
 
 			case 'atmosphere_client_authentication':
-				$message = \__( 'ATmosphere could not sign in to the server that hosts this account. Please try again.', 'atmosphere' );
+				$message = \__( 'ATmosphere could not sign in to your account’s server. Please try again.', 'atmosphere' );
 				break;
 
 			case 'atmosphere_client_authentication_key':
@@ -2902,7 +2906,7 @@ class Client {
 				break;
 
 			case 'http_request_failed':
-				$message = \__( 'Could not reach the server that hosts this account. Please try again in a few minutes.', 'atmosphere' );
+				$message = \__( 'Could not reach your account’s server. Please try again in a few minutes.', 'atmosphere' );
 				break;
 
 			case 'atmosphere_state':

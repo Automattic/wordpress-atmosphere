@@ -918,7 +918,22 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 
 		$this->assertWPError( $result );
 		$this->assertSame( 'atmosphere_no_pds', $result->get_error_code() );
-		$this->assertStringStartsWith( 'The server that hosts this account sent an answer ATmosphere cannot use.', $result->get_error_message() );
+		$this->assertStringStartsWith( 'Your account’s server sent an answer ATmosphere cannot use.', $result->get_error_message() );
+	}
+
+	/**
+	 * A failed status on a later hop can be a short outage, so it says to
+	 * try again before it mentions the server's setup.
+	 */
+	public function test_authorize_says_to_wait_when_the_account_server_fails() {
+		$this->stub_response( '/.well-known/atproto-did', 200, 'did:plc:test' );
+		$this->stub_response( 'plc.directory/did:plc:test', 503, 'Service Unavailable' );
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_upstream_error', $result->get_error_code() );
+		$this->assertStringStartsWith( 'Your account’s server did not answer as expected. Please try again in a few minutes.', $result->get_error_message() );
 	}
 
 	/**
@@ -1034,7 +1049,8 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 		$result = Client::authorize( 'alice.atmosphere-test.io' );
 
 		$this->assertWPError( $result );
-		$this->assertStringStartsWith( 'The domain of @alice.atmosphere-test.io did not answer as expected.', $result->get_error_message() );
+		$this->assertStringStartsWith( 'The domain of @alice.atmosphere-test.io did not answer as expected. Check the spelling.', $result->get_error_message() );
+		$this->assertStringNotContainsString( 'your site', $result->get_error_message() );
 	}
 
 	/**
@@ -1057,7 +1073,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 		$result = Client::authorize( 'alice.atmosphere-test.io' );
 
 		$this->assertWPError( $result );
-		$this->assertStringStartsWith( 'Could not reach the server that hosts this account.', $result->get_error_message() );
+		$this->assertStringStartsWith( 'Could not reach your account’s server.', $result->get_error_message() );
 		$this->assertStringEndsWith( 'Details: cURL error 28: Operation timed out', $result->get_error_message() );
 	}
 }
