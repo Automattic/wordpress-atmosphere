@@ -193,6 +193,31 @@ const SELF_EXPLAINING_ERROR_CODES = [
 ];
 
 /**
+ * Publish errors that updating the post cannot fix.
+ *
+ * A failed rollback leaves posts on Bluesky that a new share would
+ * duplicate, and an incomplete saved record fails the same way on every
+ * update. Their message says what to do, so the editor must not ask for
+ * an update above it.
+ *
+ * @type {string[]}
+ */
+const UPDATE_CANNOT_FIX_ERROR_CODES = [
+	'atmosphere_thread_rollback_failed',
+	'atmosphere_missing_tid',
+];
+
+/**
+ * Whether updating the post can fix a publish error.
+ *
+ * @param {Object|null} publishError The `atmosphere_publish_error` REST field.
+ * @return {boolean} False for the errors an update would repeat or make worse.
+ */
+export function updateCanFix( publishError ) {
+	return ! UPDATE_CANNOT_FIX_ERROR_CODES.includes( publishError?.code );
+}
+
+/**
  * What to tell the author after a publish error that explains itself.
  *
  * Those errors are not a failed attempt, so the usual "Sharing to Bluesky

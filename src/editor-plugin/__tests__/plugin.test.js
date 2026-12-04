@@ -3,6 +3,7 @@ import {
 	shareHelpText,
 	panelMessage,
 	publishErrorFollowUp,
+	updateCanFix,
 	readReplyRestriction,
 	getReplyMode,
 	getReplyAudiences,
@@ -365,5 +366,25 @@ describe( 'toggleReplyAudience', () => {
 				true
 			)
 		).toEqual( [ 'following' ] );
+	} );
+} );
+
+describe( 'updateCanFix', () => {
+	it( 'is true for an ordinary failure and without an error', () => {
+		expect( updateCanFix( { code: 'atmosphere_pds' } ) ).toBe( true );
+		expect( updateCanFix( null ) ).toBe( true );
+		expect( updateCanFix( undefined ) ).toBe( true );
+	} );
+
+	it( 'is false after a failed rollback, where an update shares the post twice', () => {
+		expect(
+			updateCanFix( { code: 'atmosphere_thread_rollback_failed' } )
+		).toBe( false );
+	} );
+
+	it( 'is false for an incomplete saved record, which fails on every update', () => {
+		expect( updateCanFix( { code: 'atmosphere_missing_tid' } ) ).toBe(
+			false
+		);
 	} );
 } );
