@@ -1146,7 +1146,7 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 		$error = Atmosphere::get_publish_error( $post_id );
 
 		$this->assertSame( 'atmosphere_missing_cid', $error['code'] );
-		$this->assertSame( 'The server that hosts your ATmosphere account sent an incomplete answer.', $error['message'] );
+		$this->assertSame( 'Your account’s server sent an incomplete answer.', $error['message'] );
 	}
 
 	/**
@@ -1275,11 +1275,12 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 			)
 		);
 
-		$this->assertStringStartsWith( 'Sharing stopped halfway', $message );
+		$this->assertStringStartsWith( 'Sharing stopped partway', $message );
+		$this->assertStringContainsString( 'Delete them on Bluesky before anyone updates this post', $message );
 		$this->assertStringEndsWith( 'The reason was: Record/text is too long', $message );
 
 		$without = $explain->invoke( null, new \WP_Error( 'atmosphere_thread_rollback_failed', 'technical' ) );
-		$this->assertStringEndsWith( 'Check Bluesky for a partial thread.', $without );
+		$this->assertStringEndsWith( 'or it will be shared twice.', $without );
 
 		$long = $explain->invoke(
 			null,
@@ -1293,6 +1294,24 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * The editor shows these to every author, and only an administrator
+	 * can open Site Health or reconnect, so they say who can act.
+	 */
+	public function test_admin_only_fixes_name_the_administrator() {
+		$explain = new \ReflectionMethod( Atmosphere::class, 'explain_publish_error' );
+
+		foreach ( array( 'atmosphere_client_configuration', 'atmosphere_client_authentication', 'atmosphere_client_authentication_key', 'atmosphere_missing_tid' ) as $code ) {
+			$this->assertStringContainsString( 'dministrator', $explain->invoke( null, new \WP_Error( $code, 'technical' ) ), $code );
+		}
+
+		// The plugin and the ecosystem meet in this one, so it starts with "Your site".
+		$this->assertStringStartsWith( 'Your site could not sign in to your ATmosphere account.', $explain->invoke( null, new \WP_Error( 'atmosphere_client_authentication', 'technical' ) ) );
+
+		// An incomplete record repeats on every update, so it says so.
+		$this->assertStringContainsString( 'Updating the post again will not help.', $explain->invoke( null, new \WP_Error( 'atmosphere_missing_tid', 'technical' ) ) );
+	}
+
+	/**
 	 * A share during the refresh hold gets the advice for the failure that
 	 * caused the hold, not a "try again" that waiting won't make true.
 	 */
@@ -1302,11 +1321,11 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 		$hold = static fn( $cause ) => new \WP_Error( 'atmosphere_refresh_on_hold', 'technical', array( 'cause' => $cause ) );
 
 		$this->assertSame(
-			'ATmosphere could not use its signing key. Disconnect and connect again to create a new one.',
+			'ATmosphere could not use its signing key. An administrator needs to disconnect and connect again to create a new one.',
 			$explain->invoke( null, $hold( 'atmosphere_client_authentication_key' ) )
 		);
 		$this->assertStringStartsWith( 'Your account’s server rejected this site’s login setup.', $explain->invoke( null, $hold( 'atmosphere_client_configuration' ) ) );
-		$this->assertStringStartsWith( 'ATmosphere could not sign in', $explain->invoke( null, $hold( 'atmosphere_client_authentication' ) ) );
+		$this->assertStringStartsWith( 'Your site could not sign in', $explain->invoke( null, $hold( 'atmosphere_client_authentication' ) ) );
 
 		// An unknown or missing cause falls back to the general text.
 		$this->assertSame( 'The login to your ATmosphere account could not be renewed just now.', $explain->invoke( null, $hold( 'atmosphere_something_else' ) ) );

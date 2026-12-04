@@ -3324,10 +3324,10 @@ class Atmosphere {
 		switch ( $error->get_error_code() ) {
 			case 'atmosphere_missing_cid':
 			case 'atmosphere_missing_uri':
-				return \__( 'The server that hosts your ATmosphere account sent an incomplete answer.', 'atmosphere' );
+				return \__( 'Your account’s server sent an incomplete answer.', 'atmosphere' );
 
 			case 'atmosphere_thread_rollback_failed':
-				$stopped  = \__( 'Sharing stopped halfway, and the parts already shared could not be removed. Check Bluesky for a partial thread.', 'atmosphere' );
+				$stopped  = \__( 'Sharing stopped partway, and the posts already on Bluesky could not be removed. Delete them on Bluesky before anyone updates this post, or it will be shared twice.', 'atmosphere' );
 				$data     = $error->get_error_data();
 				$original = \is_array( $data ) ? ( $data[ Publisher::ERROR_KEY_ORIGINAL ] ?? null ) : null;
 
@@ -3340,12 +3340,12 @@ class Atmosphere {
 					? $stopped . ' ' . \sprintf(
 						/* translators: %s: why sharing stopped, as explained for the editor. */
 						\__( 'The reason was: %s', 'atmosphere' ),
-						truncate_text( self::explain_publish_error( $original ), 150 )
+						truncate_text( self::explain_publish_error( $original ), 110 )
 					)
 					: $stopped;
 
 			case 'atmosphere_missing_tid':
-				return \__( 'ATmosphere’s saved record of this post is incomplete.', 'atmosphere' );
+				return \__( 'ATmosphere’s saved record of this post is incomplete, so the shared post cannot be updated. Updating the post again will not help. Ask an administrator to contact ATmosphere support.', 'atmosphere' );
 
 			case 'atmosphere_refresh_on_hold':
 				/*
@@ -3374,16 +3374,16 @@ class Atmosphere {
 				return \__( 'The login to your ATmosphere account could not be renewed just now.', 'atmosphere' );
 
 			case 'atmosphere_client_configuration':
-				return \__( 'Your account’s server rejected this site’s login setup. Site Health shows what to do.', 'atmosphere' );
+				return \__( 'Your account’s server rejected this site’s login setup. An administrator can find the fix in Site Health.', 'atmosphere' );
 
 			case 'atmosphere_client_authentication':
-				return \__( 'ATmosphere could not sign in to your ATmosphere account. Site Health shows what to do.', 'atmosphere' );
+				return \__( 'Your site could not sign in to your ATmosphere account. An administrator can find out more in Site Health.', 'atmosphere' );
 
 			case 'atmosphere_client_authentication_key':
-				return \__( 'ATmosphere could not use its signing key. Disconnect and connect again to create a new one.', 'atmosphere' );
+				return \__( 'ATmosphere could not use its signing key. An administrator needs to disconnect and connect again to create a new one.', 'atmosphere' );
 
 			case 'atmosphere_rate_limited':
-				return \__( 'The server that hosts your ATmosphere account is busy right now.', 'atmosphere' );
+				return \__( 'Your account’s server is busy right now.', 'atmosphere' );
 
 			case 'atmosphere_dpop':
 			case 'atmosphere_invalid_pre_apply_writes_return':
