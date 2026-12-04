@@ -375,7 +375,7 @@ class Settings_Fields {
 			class="regular-text"
 			placeholder="alice.bsky.social"
 		>
-		<p class="description"><?php \esc_html_e( 'Your ATmosphere handle, e.g. alice.bsky.social or your own domain.', 'atmosphere' ); ?></p>
+		<p class="description"><?php \esc_html_e( 'Your Bluesky handle or any other ATmosphere handle, e.g. alice.bsky.social or your own domain.', 'atmosphere' ); ?></p>
 		<?php
 	}
 

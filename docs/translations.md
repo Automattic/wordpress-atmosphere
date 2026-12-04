@@ -56,6 +56,7 @@ If you're writing a third-party integration, use **your own** text domain — ne
 
 - **The ATmosphere** is the whole ecosystem around the AT Protocol, the way "the fediverse" is for ActivityPub. Write "the ATmosphere" in running text and "ATmosphere" as an adjective: your ATmosphere account, handle, login, session and connection. Records, the PDS and standard.site documents belong here too.
 - **Bluesky** is one service in the ATmosphere. Use it only for what really is Bluesky: the Bluesky post or thread, its preview and character limit, likes, reposts and replies on Bluesky, reply restrictions, and links to Bluesky.
+- **The connect step** is the one exception. Most people arrive with a Bluesky account and know their handle as their Bluesky handle, so the handle field names Bluesky as the common case: "Bluesky or ATmosphere handle". Everywhere after that it is the ATmosphere handle.
 - **ATmosphere** without the article is the plugin. When the plugin and the ecosystem would meet in one sentence, start with "Your site": "Your site is connected to the ATmosphere."
 - **Your account's server** is the server that renews the login and reads the client metadata. It is not always Bluesky, so don't name it Bluesky.
 - **AT Protocol** stays out of user-facing text. Use it only in developer-facing text: code comments, REST schema descriptions, docs and PR descriptions.

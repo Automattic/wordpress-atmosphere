@@ -197,7 +197,7 @@ export function HandleTypeahead( {
 					className: 'atmosphere-handle-field__label',
 					htmlFor: id,
 				},
-				__( 'ATmosphere handle', 'atmosphere' )
+				__( 'Bluesky or ATmosphere handle', 'atmosphere' )
 			),
 		el(
 			'div',

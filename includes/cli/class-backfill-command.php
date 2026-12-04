@@ -19,7 +19,7 @@ use function Atmosphere\is_connected;
 use function Atmosphere\is_post_publishable;
 
 /**
- * Backfill existing posts to AT Protocol.
+ * Backfill existing posts to the ATmosphere.
  *
  * @package Atmosphere
  */
@@ -39,7 +39,7 @@ class Backfill_Command extends \WP_CLI_Command {
 	private const DEFAULT_BATCH = 25;
 
 	/**
-	 * Backfill existing WordPress posts to AT Protocol.
+	 * Backfill existing WordPress posts to the ATmosphere.
 	 *
 	 * Walks every published post that has not yet been synced and
 	 * publishes it. Use this for one-off bulk syncs, cron-driven
