@@ -1327,8 +1327,8 @@ class Post extends Base {
 	}
 
 	/**
-	 * Map attachment IDs to the first non-empty `alt` on their `<img>` in
-	 * the rendered HTML. Core image blocks mark the tag with the
+	 * Map attachment IDs to the first non-empty, cleaned `alt` on their
+	 * `<img>` in the rendered HTML. Core image blocks mark the tag with the
 	 * `wp-image-{id}` class.
 	 *
 	 * @param string $html Rendered public post content.
@@ -1348,7 +1348,19 @@ class Post extends Base {
 		while ( $processor->next_tag( 'img' ) ) {
 			$alt = $processor->get_attribute( 'alt' );
 
-			if ( ! \is_string( $alt ) || '' === \trim( $alt ) ) {
+			if ( ! \is_string( $alt ) ) {
+				continue;
+			}
+
+			/*
+			 * get_attribute() has already decoded entities. Clean without
+			 * decoding again, so an entity the author typed stays literal,
+			 * and so an alt of only whitespace (`&nbsp;` included) counts
+			 * as empty and falls back to the attachment meta.
+			 */
+			$alt = sanitize_text( $alt, false );
+
+			if ( '' === $alt ) {
 				continue;
 			}
 
@@ -1379,13 +1391,17 @@ class Post extends Base {
 	 * an empty string is a valid value.
 	 *
 	 * @param int    $attachment_id Attachment ID.
-	 * @param string $block_alt     Optional. Alt text from the image block.
+	 * @param string $block_alt     Optional. Cleaned alt text from the image
+	 *                              block, as returned by
+	 *                              alt_text_from_rendered_html().
 	 * @return string
 	 */
 	private function image_alt_text( int $attachment_id, string $block_alt = '' ): string {
-		$alt = '' !== \trim( $block_alt )
-			? $block_alt
-			: \get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
+		if ( '' !== $block_alt ) {
+			return truncate_text( $block_alt, 1000 );
+		}
+
+		$alt = \get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
 
 		return \is_string( $alt ) ? truncate_text( sanitize_text( $alt ), 1000 ) : '';
 	}

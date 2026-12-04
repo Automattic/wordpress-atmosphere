@@ -4034,13 +4034,21 @@ class Test_Post extends WP_UnitTestCase {
 	/**
 	 * Alt text sources for an in-body `core/image` block.
 	 *
+	 * The block alt is the attribute value exactly as the editor saves it
+	 * in the markup, entity-encoded.
+	 *
 	 * @return array<string, array{0: string, 1: string, 2: string}>
 	 */
 	public function data_inbody_image_alt_sources(): array {
 		return array(
-			'block alt only'           => array( 'Alt typed in the block', '', 'Alt typed in the block' ),
-			'attachment meta only'     => array( '', 'Alt from the Media Library', 'Alt from the Media Library' ),
-			'block alt wins over meta' => array( 'Alt typed in the block', 'Alt from the Media Library', 'Alt typed in the block' ),
+			'block alt only'                  => array( 'Alt typed in the block', '', 'Alt typed in the block' ),
+			'attachment meta only'            => array( '', 'Alt from the Media Library', 'Alt from the Media Library' ),
+			'block alt wins over meta'        => array( 'Alt typed in the block', 'Alt from the Media Library', 'Alt typed in the block' ),
+			'whitespace block alt falls back' => array( '   ', 'Alt from the Media Library', 'Alt from the Media Library' ),
+			'nbsp block alt falls back'       => array( '&nbsp;', 'Alt from the Media Library', 'Alt from the Media Library' ),
+			'encoded ampersand decoded once'  => array( 'AT&amp;T', '', 'AT&T' ),
+			'typed entity stays literal'      => array( 'AT&amp;amp;T', '', 'AT&amp;T' ),
+			'typed tag entity stays literal'  => array( 'Use &amp;lt;tag&amp;gt;', '', 'Use &lt;tag&gt;' ),
 		);
 	}
 
@@ -4053,7 +4061,7 @@ class Test_Post extends WP_UnitTestCase {
 	 * @dataProvider data_inbody_image_alt_sources
 	 * @covers ::transform
 	 *
-	 * @param string $block_alt Alt attribute on the block's `<img>`.
+	 * @param string $block_alt Alt attribute markup on the block's `<img>`.
 	 * @param string $meta_alt  Attachment `_wp_attachment_image_alt` meta.
 	 * @param string $expected  Alt expected in the embed.
 	 */
@@ -4082,7 +4090,7 @@ class Test_Post extends WP_UnitTestCase {
 		$content = '<!-- wp:paragraph --><p>Just an aside.</p><!-- /wp:paragraph -->'
 			. "\n\n"
 			. '<!-- wp:image {"id":' . $attachment_id . ',"sizeSlug":"large"} -->'
-			. '<figure class="wp-block-image size-large"><img src="https://example.com/image.jpg" alt="' . \esc_attr( $block_alt ) . '" class="wp-image-' . $attachment_id . '"/></figure>'
+			. '<figure class="wp-block-image size-large"><img src="https://example.com/image.jpg" alt="' . $block_alt . '" class="wp-image-' . $attachment_id . '"/></figure>'
 			. '<!-- /wp:image -->';
 
 		$post_id = self::factory()->post->create(
@@ -4099,6 +4107,97 @@ class Test_Post extends WP_UnitTestCase {
 		$this->assertSame( 'app.bsky.embed.images', $record['embed']['$type'] );
 		$this->assertCount( 1, $record['embed']['images'] );
 		$this->assertSame( $expected, $record['embed']['images'][0]['alt'] );
+	}
+
+	/**
+	 * Create an attachment with a cached blob so the embed skips uploads.
+	 *
+	 * @param string $cid Blob CID to cache.
+	 * @return int Attachment ID.
+	 */
+	private function create_alt_test_attachment( string $cid ): int {
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => $cid . '.jpg',
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+		\update_post_meta(
+			$attachment_id,
+			'_atmosphere_blob_ref',
+			array(
+				'cid'      => $cid,
+				'mimeType' => 'image/jpeg',
+				'size'     => 1,
+			)
+		);
+
+		return $attachment_id;
+	}
+
+	/**
+	 * Build a `core/image` block for an attachment.
+	 *
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $alt           Alt attribute markup.
+	 * @return string
+	 */
+	private static function image_block_markup( int $attachment_id, string $alt ): string {
+		return '<!-- wp:image {"id":' . $attachment_id . '} -->'
+			. '<figure class="wp-block-image"><img src="https://example.com/' . $attachment_id . '.jpg" alt="' . $alt . '" class="wp-image-' . $attachment_id . '"/></figure>'
+			. '<!-- /wp:image -->';
+	}
+
+	/**
+	 * Each image in the embed gets the alt text from its own block.
+	 *
+	 * @covers ::transform
+	 */
+	public function test_short_form_inbody_images_alt_maps_to_each_attachment() {
+		$first_id  = $this->create_alt_test_attachment( 'bafyfirst' );
+		$second_id = $this->create_alt_test_attachment( 'bafysecond' );
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Aside with two images',
+				'post_content' => self::image_block_markup( $first_id, 'First image' )
+					. "\n\n" . self::image_block_markup( $second_id, 'Second image' ),
+			)
+		);
+		\set_post_format( $post_id, 'aside' );
+
+		$record = ( new Post( \get_post( $post_id ) ) )->transform();
+
+		$this->assertCount( 2, $record['embed']['images'] );
+		$this->assertSame( 'bafyfirst', $record['embed']['images'][0]['image']['cid'] );
+		$this->assertSame( 'First image', $record['embed']['images'][0]['alt'] );
+		$this->assertSame( 'bafysecond', $record['embed']['images'][1]['image']['cid'] );
+		$this->assertSame( 'Second image', $record['embed']['images'][1]['alt'] );
+	}
+
+	/**
+	 * When the same image appears more than once in the visible post, the
+	 * first copy with alt text supplies it.
+	 *
+	 * @covers ::transform
+	 */
+	public function test_short_form_inbody_image_alt_uses_first_public_copy_with_alt() {
+		$attachment_id = $this->create_alt_test_attachment( 'bafyrepeat' );
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Aside with a repeated image',
+				'post_content' => self::image_block_markup( $attachment_id, '' )
+					. "\n\n" . self::image_block_markup( $attachment_id, 'Second copy' )
+					. "\n\n" . self::image_block_markup( $attachment_id, 'Third copy' ),
+			)
+		);
+		\set_post_format( $post_id, 'aside' );
+
+		$record = ( new Post( \get_post( $post_id ) ) )->transform();
+
+		$this->assertCount( 1, $record['embed']['images'] );
+		$this->assertSame( 'Second copy', $record['embed']['images'][0]['alt'] );
 	}
 
 	/**
