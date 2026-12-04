@@ -1173,7 +1173,8 @@ class Post extends Base {
 			return null;
 		}
 
-		$attachment_ids = $this->collect_image_attachment_ids();
+		$block_alts     = array();
+		$attachment_ids = $this->collect_image_attachment_ids( $block_alts );
 
 		if ( empty( $attachment_ids ) ) {
 			$thumb_id = \get_post_thumbnail_id( $this->object );
@@ -1207,7 +1208,7 @@ class Post extends Base {
 
 			$image = array(
 				'image' => $blob,
-				'alt'   => $this->image_alt_text( $attachment_id ),
+				'alt'   => $this->image_alt_text( $attachment_id, $block_alts[ $attachment_id ] ?? '' ),
 			);
 
 			$aspect_ratio = self::get_attachment_aspect_ratio( $attachment_id );
@@ -1255,9 +1256,12 @@ class Post extends Base {
 	 * column → group → image is six) while keeping the worst-case stack
 	 * use bounded against an adversarial `post_content`.
 	 *
+	 * @param array<int, string> $block_alts Optional. Receives the first non-empty
+	 *                                       block `alt` of each image, keyed
+	 *                                       by attachment ID.
 	 * @return int[]
 	 */
-	private function collect_image_attachment_ids(): array {
+	private function collect_image_attachment_ids( array &$block_alts = array() ): array {
 		$content = get_publishable_content( $this->object );
 
 		if ( '' === $content || ! \has_blocks( $content ) ) {
@@ -1273,7 +1277,7 @@ class Post extends Base {
 		$max_ids   = 32;
 		$max_depth = 16;
 
-		$walker = static function ( array $blocks, int $depth ) use ( &$walker, &$ids, $max_ids, $max_depth ): void {
+		$walker = static function ( array $blocks, int $depth ) use ( &$walker, &$ids, &$block_alts, $max_ids, $max_depth ): void {
 			if ( $depth > $max_depth ) {
 				return;
 			}
@@ -1287,7 +1291,15 @@ class Post extends Base {
 					&& isset( $block['attrs']['id'] )
 					&& (int) $block['attrs']['id'] > 0
 				) {
-					$ids[] = (int) $block['attrs']['id'];
+					$id    = (int) $block['attrs']['id'];
+					$ids[] = $id;
+
+					if ( '' === ( $block_alts[ $id ] ?? '' ) ) {
+						$img = new \WP_HTML_Tag_Processor( $block['innerHTML'] ?? '' );
+						$alt = $img->next_tag( 'img' ) ? $img->get_attribute( 'alt' ) : null;
+
+						$block_alts[ $id ] = \is_string( $alt ) ? $alt : '';
+					}
 				}
 
 				if ( ! empty( $block['innerBlocks'] ) && \is_array( $block['innerBlocks'] ) ) {
@@ -1318,17 +1330,21 @@ class Post extends Base {
 	/**
 	 * Resolve the alt text for an attachment.
 	 *
-	 * Uses the WordPress canonical attachment alt meta key
-	 * (`_wp_attachment_image_alt`). Returns an empty string when the meta
-	 * is missing or non-string — AT Protocol's `app.bsky.embed.images`
-	 * requires the `alt` field to be present, and an empty string is a
-	 * valid value.
+	 * Prefers the alt text set on the image block, which WordPress does
+	 * not copy back to the attachment, and falls back to the canonical
+	 * attachment alt meta key (`_wp_attachment_image_alt`). Returns an
+	 * empty string when neither is set — AT Protocol's
+	 * `app.bsky.embed.images` requires the `alt` field to be present, and
+	 * an empty string is a valid value.
 	 *
-	 * @param int $attachment_id Attachment ID.
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $block_alt     Optional. Alt text from the image block.
 	 * @return string
 	 */
-	private function image_alt_text( int $attachment_id ): string {
-		$alt = \get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
+	private function image_alt_text( int $attachment_id, string $block_alt = '' ): string {
+		$alt = '' !== \trim( $block_alt )
+			? $block_alt
+			: \get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
 
 		return \is_string( $alt ) ? truncate_text( sanitize_text( $alt ), 1000 ) : '';
 	}

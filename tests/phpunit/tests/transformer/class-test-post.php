@@ -4032,6 +4032,76 @@ class Test_Post extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Alt text sources for an in-body `core/image` block.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string}>
+	 */
+	public function data_inbody_image_alt_sources(): array {
+		return array(
+			'block alt only'           => array( 'Alt typed in the block', '', 'Alt typed in the block' ),
+			'attachment meta only'     => array( '', 'Alt from the Media Library', 'Alt from the Media Library' ),
+			'block alt wins over meta' => array( 'Alt typed in the block', 'Alt from the Media Library', 'Alt typed in the block' ),
+		);
+	}
+
+	/**
+	 * The images embed takes alt text from the `core/image` block's own
+	 * `alt`, which WordPress does not copy back to the attachment, and
+	 * falls back to the attachment's `_wp_attachment_image_alt` meta when
+	 * the block has none.
+	 *
+	 * @dataProvider data_inbody_image_alt_sources
+	 * @covers ::transform
+	 *
+	 * @param string $block_alt Alt attribute on the block's `<img>`.
+	 * @param string $meta_alt  Attachment `_wp_attachment_image_alt` meta.
+	 * @param string $expected  Alt expected in the embed.
+	 */
+	public function test_short_form_inbody_image_alt_prefers_block_alt( string $block_alt, string $meta_alt, string $expected ) {
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'block-alt.jpg',
+				'post_mime_type' => 'image/jpeg',
+			),
+			0,
+			array( 'post_title' => 'Block alt attachment' )
+		);
+		\update_post_meta(
+			$attachment_id,
+			'_atmosphere_blob_ref',
+			array(
+				'cid'      => 'bafyblockalt',
+				'mimeType' => 'image/jpeg',
+				'size'     => 1,
+			)
+		);
+		if ( '' !== $meta_alt ) {
+			\update_post_meta( $attachment_id, '_wp_attachment_image_alt', $meta_alt );
+		}
+
+		$content = '<!-- wp:paragraph --><p>Just an aside.</p><!-- /wp:paragraph -->'
+			. "\n\n"
+			. '<!-- wp:image {"id":' . $attachment_id . ',"sizeSlug":"large"} -->'
+			. '<figure class="wp-block-image size-large"><img src="https://example.com/image.jpg" alt="' . \esc_attr( $block_alt ) . '" class="wp-image-' . $attachment_id . '"/></figure>'
+			. '<!-- /wp:image -->';
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Aside with block alt',
+				'post_content' => $content,
+			)
+		);
+		\set_post_format( $post_id, 'aside' );
+
+		$record = ( new Post( \get_post( $post_id ) ) )->transform();
+
+		$this->assertArrayHasKey( 'embed', $record );
+		$this->assertSame( 'app.bsky.embed.images', $record['embed']['$type'] );
+		$this->assertCount( 1, $record['embed']['images'] );
+		$this->assertSame( $expected, $record['embed']['images'][0]['alt'] );
+	}
+
+	/**
 	 * The walker stops collecting at 32 IDs even when the post contains
 	 * far more `core/image` blocks. Locks the breadth ceiling that
 	 * protects an attacker-controlled `post_content` from growing the
