@@ -2827,8 +2827,9 @@ class Client {
 	 * wording is decided here once. The resolver and session messages name
 	 * DIDs, PDS documents and OAuth state; they stay behind "Details:" for
 	 * support threads. Errors not listed keep their message: the plugin's
-	 * own rate limit, the DPoP key, and PAR or token errors that carry the
-	 * server's own text.
+	 * own rate limit, the DPoP key, a sign-in that could not be confirmed
+	 * or was made with a different account, and PAR or token errors that
+	 * carry the server's own text.
 	 *
 	 * Failures of the handle's verification file carry `source: handle`
 	 * (see {@see Resolver::from_handle_host()}): that file sits on the
@@ -2880,6 +2881,7 @@ class Client {
 			case 'atmosphere_no_auth_server':
 			case 'atmosphere_unsafe_auth_server':
 			case 'atmosphere_incomplete_auth_meta':
+			case 'atmosphere_auth_meta_issuer_mismatch':
 			case 'atmosphere_unsafe_token_endpoint':
 			case 'atmosphere_unsafe_auth_endpoint':
 			case 'atmosphere_unsafe_par_endpoint':

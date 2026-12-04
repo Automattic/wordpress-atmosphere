@@ -966,10 +966,11 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 
 		/*
 		 * Kept on purpose: the PAR and token errors carry the server's own
-		 * text, the DPoP proof is internal, and the plugin's rate limit and
-		 * the missing EC support are already plain words.
+		 * text, the DPoP proof is internal, and the plugin's rate limit, the
+		 * missing EC support, the unconfirmed sign-in and the sign-in with a
+		 * different account are already plain words.
 		 */
-		$kept = array( 'atmosphere_dpop', 'atmosphere_par', 'atmosphere_token', 'atmosphere_rate_limited', 'atmosphere_dpop_keygen_failed' );
+		$kept = array( 'atmosphere_dpop', 'atmosphere_par', 'atmosphere_token', 'atmosphere_rate_limited', 'atmosphere_dpop_keygen_failed', 'atmosphere_issuer_mismatch', 'atmosphere_account_mismatch' );
 
 		$explain = new \ReflectionMethod( Client::class, 'explain_connect_error' );
 
