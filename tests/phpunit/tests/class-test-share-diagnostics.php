@@ -1304,8 +1304,8 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 			$this->assertStringContainsString( 'dministrator', $explain->invoke( null, new \WP_Error( $code, 'technical' ) ), $code );
 		}
 
-		// The plugin and the ecosystem meet in this one, so it starts with "Your site".
-		$this->assertStringStartsWith( 'Your site could not sign in to your ATmosphere account.', $explain->invoke( null, new \WP_Error( 'atmosphere_client_authentication', 'technical' ) ) );
+		// The plugin is the one signing in, so this one starts with "Your site".
+		$this->assertStringStartsWith( 'Your site could not sign in to your account’s server.', $explain->invoke( null, new \WP_Error( 'atmosphere_client_authentication', 'technical' ) ) );
 
 		// An incomplete record repeats on every update, so it says so.
 		$this->assertStringContainsString( 'Updating the post again will not help.', $explain->invoke( null, new \WP_Error( 'atmosphere_missing_tid', 'technical' ) ) );

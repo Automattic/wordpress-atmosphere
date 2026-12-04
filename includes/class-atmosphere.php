@@ -3377,7 +3377,7 @@ class Atmosphere {
 				return \__( 'Your account’s server rejected this site’s login setup. An administrator can find the fix in Site Health.', 'atmosphere' );
 
 			case 'atmosphere_client_authentication':
-				return \__( 'Your site could not sign in to your ATmosphere account. An administrator can find out more in Site Health.', 'atmosphere' );
+				return \__( 'Your site could not sign in to your account’s server. An administrator can find out more in Site Health.', 'atmosphere' );
 
 			case 'atmosphere_client_authentication_key':
 				return \__( 'ATmosphere could not use its signing key. An administrator needs to disconnect and connect again to create a new one.', 'atmosphere' );
