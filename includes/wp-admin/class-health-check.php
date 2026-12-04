@@ -172,7 +172,7 @@ class Health_Check {
 				$result['label']          = \__( 'Your account’s server rejected this site’s login setup', 'atmosphere' );
 				$result['description']    = \sprintf(
 					'<p>%1$s</p><p>%2$s</p><p>%3$s</p>',
-					\__( 'The saved login remains available, but your account’s server rejected its latest renewal. ATmosphere tries again on its own, and this message goes away after the next successful renewal.', 'atmosphere' ),
+					\esc_html__( 'The saved login remains available, but your account’s server rejected its latest renewal. ATmosphere tries again on its own, and this message goes away after the next successful renewal.', 'atmosphere' ),
 					\sprintf(
 						/* translators: %s: "client-metadata", the part of the address to allow. */
 						\esc_html__( 'A common cause is a firewall, security plugin or caching plugin that stops your account’s server from reading the small file this site uses to identify itself. Allow requests to addresses that contain %s, or, in a plugin that limits which plugins may use the REST API, allow ATmosphere. Turn off any protection that cannot make that exception.', 'atmosphere' ),
@@ -352,7 +352,7 @@ class Health_Check {
 			// Core's own HTTPS link, so a host can point it at its instructions.
 			$result['actions'] = self::external_link(
 				\wp_get_update_https_url(),
-				\__( 'Learn how to serve WordPress over HTTPS', 'atmosphere' )
+				\__( 'Learn more about HTTPS for WordPress', 'atmosphere' )
 			);
 
 			return $result;

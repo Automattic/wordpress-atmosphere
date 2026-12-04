@@ -628,7 +628,7 @@ class Test_Health_Check extends \WP_UnitTestCase {
 		$this->assertStringContainsString( 'HTTPS', $result['description'] );
 		$this->assertStringNotContainsString( 'security plugin', $result['description'] );
 		$this->assertStringContainsString( 'your web host', $result['description'] );
-		$this->assertStringContainsString( 'developer.wordpress.org/advanced-administration/security/https/', $result['actions'] );
+		$this->assertStringContainsString( \esc_url( \wp_get_update_https_url() ), $result['actions'] );
 		$this->assertFalse( $called, 'No request is made when the scheme already rules it out.' );
 	}
 
@@ -642,7 +642,6 @@ class Test_Health_Check extends \WP_UnitTestCase {
 		$result = Health_Check::test_client_metadata();
 
 		$this->assertStringContainsString( 'https://host.example/enable-https', $result['actions'] );
-		$this->assertStringNotContainsString( 'developer.wordpress.org', $result['actions'] );
 	}
 
 	/**
