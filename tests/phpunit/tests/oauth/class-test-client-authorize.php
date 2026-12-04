@@ -880,7 +880,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 
 		$this->assertWPError( $result );
 		$this->assertSame( 'atmosphere_invalid_handle', $result->get_error_code() );
-		$this->assertStringStartsWith( 'Enter your full ATmosphere handle, like name.bsky.social.', $result->get_error_message() );
+		$this->assertStringStartsWith( 'Enter your full Bluesky or ATmosphere handle, like name.bsky.social.', $result->get_error_message() );
 		$this->assertStringContainsString( 'Details: Handle is not a valid DNS-style identifier.', $result->get_error_message() );
 	}
 

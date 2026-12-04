@@ -2862,7 +2862,7 @@ class Client {
 
 		switch ( $error->get_error_code() ) {
 			case 'atmosphere_invalid_handle':
-				$message = \__( 'Enter your full ATmosphere handle, like name.bsky.social.', 'atmosphere' );
+				$message = \__( 'Enter your full Bluesky or ATmosphere handle, like name.bsky.social.', 'atmosphere' );
 				break;
 
 			case 'atmosphere_resolve_handle':
@@ -2898,7 +2898,7 @@ class Client {
 				break;
 
 			case 'atmosphere_client_authentication':
-				$message = \__( 'ATmosphere could not sign in to your account’s server. Please try again.', 'atmosphere' );
+				$message = \__( 'Your site could not sign in to your account’s server. Please try again.', 'atmosphere' );
 				break;
 
 			case 'atmosphere_client_authentication_key':
