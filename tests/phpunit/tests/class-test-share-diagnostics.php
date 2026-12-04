@@ -1240,6 +1240,8 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 			'atmosphere_expired',
 			'atmosphere_legacy_session',
 			'atmosphere_session_malformed',
+			'atmosphere_issuer_mismatch',
+			'atmosphere_account_mismatch',
 			'atmosphere_par',
 			'atmosphere_token',
 		);
