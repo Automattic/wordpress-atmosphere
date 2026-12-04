@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
 
-Site Health now links to guides for setting up a server cron, HTTPS and Cloudflare rules, shows the error of a failed login renewal right away, and gives the same advice for every case where the security keys changed.
+Site Health now links to guides for setting up a server cron, HTTPS and Cloudflare skip rules, and shows the error from a failed login renewal in the message itself.

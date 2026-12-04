@@ -173,13 +173,20 @@ class Health_Check {
 				$result['description']    = \sprintf(
 					'<p>%1$s</p><p>%2$s</p><p>%3$s</p>',
 					\__( 'The saved login remains available, but your account’s server rejected its latest renewal. ATmosphere tries again on its own, and this message goes away after the next successful renewal.', 'atmosphere' ),
-					\__( 'Further down this screen, check whether your account’s server can reach this site. If that check passed, it is listed under Passed tests. That check runs from your own server, so it cannot see a firewall that blocks only your account’s server.', 'atmosphere' ),
-					\__( 'Make sure security or caching software and any firewall in front of your site allow the client-metadata endpoint. A protection that cannot make an exception for it has to be turned off.', 'atmosphere' )
+					\sprintf(
+						/* translators: %s: "client-metadata", the part of the address to allow. */
+						\esc_html__( 'A common cause is a firewall, security plugin or caching plugin that stops your account’s server from reading the small file this site uses to identify itself. Allow requests to addresses that contain %s, or, in a plugin that limits which plugins may use the REST API, allow ATmosphere. Turn off any protection that cannot make that exception.', 'atmosphere' ),
+						'<code>client-metadata</code>'
+					),
+					\esc_html__( 'The reachability check further down this screen runs from your own server, so it can pass even when only your account’s server is blocked.', 'atmosphere' )
 				);
 
 				// No loopback here: only the admin's own request can give Cloudflare away.
 				if ( self::behind_cloudflare( array() ) ) {
-					$result['description'] .= self::cloudflare_advice();
+					$result['description'] .= \sprintf(
+						'<p>%s</p>',
+						\esc_html__( 'This site is served through Cloudflare, and its bot protection is a common cause.', 'atmosphere' )
+					) . self::cloudflare_advice();
 				}
 			} elseif ( self::renewal_is_failing( $status ) ) {
 				$result['status']         = 'recommended';
@@ -187,7 +194,7 @@ class Health_Check {
 				$result['label']          = \__( 'ATmosphere could not renew its login recently', 'atmosphere' );
 				$result['description']    = \sprintf(
 					'<p>%1$s</p><p><code>%2$s</code></p>',
-					\esc_html__( 'This site is still connected, but its latest attempt to renew the saved login failed. If this keeps happening, the login will expire. The error was:', 'atmosphere' ),
+					\esc_html__( 'This site is still connected, but its latest attempt to renew the saved login failed. ATmosphere tries again on its own, and this message goes away after the next successful renewal. If it keeps failing, the login will expire and you will need to connect again. The error was:', 'atmosphere' ),
 					\esc_html( self::last_error_text( $status ) )
 				);
 				$result['actions']        = \sprintf(
@@ -340,10 +347,11 @@ class Health_Check {
 			$result['label']          = \__( 'Your account’s server cannot reach this site', 'atmosphere' );
 			$result['description']    = \sprintf(
 				'<p>%s</p>',
-				\esc_html__( 'Your account’s server requires your site to use HTTPS before you can connect. Once your site is served over HTTPS, connect again.', 'atmosphere' )
+				\esc_html__( 'Your account’s server requires your site to use HTTPS before you can connect. Talk to your web host about turning on HTTPS for your site. Once your site is served over HTTPS, connect again.', 'atmosphere' )
 			);
-			$result['actions']        = self::external_link(
-				'https://developer.wordpress.org/advanced-administration/security/https/',
+			// Core's own HTTPS link, so a host can point it at its instructions.
+			$result['actions'] = self::external_link(
+				\wp_get_update_https_url(),
 				\__( 'Learn how to serve WordPress over HTTPS', 'atmosphere' )
 			);
 
