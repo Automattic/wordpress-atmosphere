@@ -837,7 +837,7 @@ function reauth_reason_lead(): string {
 		case Client::REAUTH_REASON_CLIENT_ID_CHANGED:
 			return \__( 'Your site’s address has changed, so your account’s server no longer recognizes it.', 'atmosphere' );
 		case Client::REAUTH_REASON_ACCOUNT_MISMATCH:
-			return \__( 'The server that hosts your ATmosphere account answered for a different account.', 'atmosphere' );
+			return \__( 'Your account’s server answered for a different account.', 'atmosphere' );
 		default:
 			return \__( 'Your ATmosphere session has expired.', 'atmosphere' );
 	}

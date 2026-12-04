@@ -323,7 +323,7 @@ class Health_Check {
 			$result['label']          = \__( 'Your account’s server cannot reach this site', 'atmosphere' );
 			$result['description']    = \sprintf(
 				'<p>%s</p>',
-				\esc_html__( 'The ATmosphere requires your site to use HTTPS before it can connect. Once your site is served over HTTPS, connect again.', 'atmosphere' )
+				\esc_html__( 'Your account’s server requires your site to use HTTPS before you can connect. Once your site is served over HTTPS, connect again.', 'atmosphere' )
 			);
 
 			return $result;

@@ -1521,7 +1521,7 @@ class Client {
 
 			return new \WP_Error(
 				'atmosphere_needs_reauth',
-				\__( 'The server that hosts your ATmosphere account answered for a different account. Reconnect to resume publishing.', 'atmosphere' ),
+				\__( 'Your account’s server answered for a different account. Reconnect to resume publishing.', 'atmosphere' ),
 				array(
 					'status'        => $status,
 					'refresh_error' => 'account_mismatch',
