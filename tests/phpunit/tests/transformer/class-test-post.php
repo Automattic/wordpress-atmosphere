@@ -4102,6 +4102,61 @@ class Test_Post extends WP_UnitTestCase {
 	}
 
 	/**
+	 * When the same image appears both publicly and in a part of the post
+	 * that a plugin hides from logged-out visitors, only the public copy's
+	 * block alt counts. Here the public copy has none, so the embed falls
+	 * back to the attachment meta.
+	 *
+	 * @covers ::transform
+	 */
+	public function test_short_form_inbody_image_alt_ignores_hidden_block_alt() {
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'twice.jpg',
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+		\update_post_meta(
+			$attachment_id,
+			'_atmosphere_blob_ref',
+			array(
+				'cid'      => 'bafytwice',
+				'mimeType' => 'image/jpeg',
+				'size'     => 1,
+			)
+		);
+		\update_post_meta( $attachment_id, '_wp_attachment_image_alt', 'Alt from the Media Library' );
+
+		$image = static fn( string $alt ) => '<!-- wp:image {"id":' . $attachment_id . '} -->'
+			. '<figure class="wp-block-image"><img src="https://example.com/image.jpg" alt="' . $alt . '" class="wp-image-' . $attachment_id . '"/></figure>'
+			. '<!-- /wp:image -->';
+
+		$content = '<!-- wp:paragraph --><p>Just an aside.</p><!-- /wp:paragraph -->'
+			. "\n\n" . $image( '' )
+			. "\n\n<!-- members-only -->\n"
+			. $image( 'Alt on the hidden copy' );
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Aside with a hidden second copy',
+				'post_content' => $content,
+			)
+		);
+		\set_post_format( $post_id, 'aside' );
+
+		$hide = static fn( $html ) => \is_user_logged_in() ? $html : \preg_replace( '/<!-- members-only -->.*$/s', '', $html );
+		\add_filter( 'the_content', $hide, 1 );
+
+		$record = ( new Post( \get_post( $post_id ) ) )->transform();
+
+		\remove_filter( 'the_content', $hide, 1 );
+
+		$this->assertArrayHasKey( 'embed', $record );
+		$this->assertCount( 1, $record['embed']['images'] );
+		$this->assertSame( 'Alt from the Media Library', $record['embed']['images'][0]['alt'] );
+	}
+
+	/**
 	 * The walker stops collecting at 32 IDs even when the post contains
 	 * far more `core/image` blocks. Locks the breadth ceiling that
 	 * protects an attacker-controlled `post_content` from growing the

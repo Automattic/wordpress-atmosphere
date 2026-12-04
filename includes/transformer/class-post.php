@@ -1257,8 +1257,8 @@ class Post extends Base {
 	 * use bounded against an adversarial `post_content`.
 	 *
 	 * @param array<int, string> $block_alts Optional. Receives the first non-empty
-	 *                                       block `alt` of each image, keyed
-	 *                                       by attachment ID.
+	 *                                       `alt` of each publicly rendered
+	 *                                       image, keyed by attachment ID.
 	 * @return int[]
 	 */
 	private function collect_image_attachment_ids( array &$block_alts = array() ): array {
@@ -1277,7 +1277,7 @@ class Post extends Base {
 		$max_ids   = 32;
 		$max_depth = 16;
 
-		$walker = static function ( array $blocks, int $depth ) use ( &$walker, &$ids, &$block_alts, $max_ids, $max_depth ): void {
+		$walker = static function ( array $blocks, int $depth ) use ( &$walker, &$ids, $max_ids, $max_depth ): void {
 			if ( $depth > $max_depth ) {
 				return;
 			}
@@ -1291,15 +1291,7 @@ class Post extends Base {
 					&& isset( $block['attrs']['id'] )
 					&& (int) $block['attrs']['id'] > 0
 				) {
-					$id    = (int) $block['attrs']['id'];
-					$ids[] = $id;
-
-					if ( '' === ( $block_alts[ $id ] ?? '' ) ) {
-						$img = new \WP_HTML_Tag_Processor( $block['innerHTML'] ?? '' );
-						$alt = $img->next_tag( 'img' ) ? $img->get_attribute( 'alt' ) : null;
-
-						$block_alts[ $id ] = \is_string( $alt ) ? $alt : '';
-					}
+					$ids[] = (int) $block['attrs']['id'];
 				}
 
 				if ( ! empty( $block['innerBlocks'] ) && \is_array( $block['innerBlocks'] ) ) {
@@ -1324,7 +1316,56 @@ class Post extends Base {
 			static fn( int $id ) => rendered_html_contains_image( $html, $id )
 		);
 
+		/*
+		 * Read block alt text from the same public HTML, so an image that
+		 * also appears in a hidden part of the post never contributes the
+		 * hidden copy's alt.
+		 */
+		$block_alts = self::alt_text_from_rendered_html( $html, $ids );
+
 		return \array_values( $ids );
+	}
+
+	/**
+	 * Map attachment IDs to the first non-empty `alt` on their `<img>` in
+	 * the rendered HTML. Core image blocks mark the tag with the
+	 * `wp-image-{id}` class.
+	 *
+	 * @param string $html Rendered public post content.
+	 * @param int[]  $ids  Attachment IDs to look for.
+	 * @return array<int, string>
+	 */
+	private static function alt_text_from_rendered_html( string $html, array $ids ): array {
+		$alts = array();
+
+		if ( '' === $html || empty( $ids ) ) {
+			return $alts;
+		}
+
+		$wanted    = \array_flip( $ids );
+		$processor = new \WP_HTML_Tag_Processor( $html );
+
+		while ( $processor->next_tag( 'img' ) ) {
+			$alt = $processor->get_attribute( 'alt' );
+
+			if ( ! \is_string( $alt ) || '' === \trim( $alt ) ) {
+				continue;
+			}
+
+			foreach ( $processor->class_list() as $class ) {
+				if ( 1 !== \preg_match( '/^wp-image-(\d+)$/', $class, $match ) ) {
+					continue;
+				}
+
+				$id = (int) $match[1];
+
+				if ( isset( $wanted[ $id ] ) && ! isset( $alts[ $id ] ) ) {
+					$alts[ $id ] = $alt;
+				}
+			}
+		}
+
+		return $alts;
 	}
 
 	/**
