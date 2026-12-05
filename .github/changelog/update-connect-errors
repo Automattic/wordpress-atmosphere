@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+When connecting fails, the message now says in plain words what went wrong and what to check, for example a mistyped handle or a connection attempt that expired.

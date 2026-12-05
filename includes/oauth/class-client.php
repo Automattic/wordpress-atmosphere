@@ -335,6 +335,19 @@ class Client {
 	 * @return string|\WP_Error Authorization URL or error.
 	 */
 	public static function authorize( string $handle, string $origin = 'settings' ): string|\WP_Error {
+		$result = self::start_authorization( $handle, $origin );
+
+		return \is_wp_error( $result ) ? self::explain_connect_error( $result, $handle ) : $result;
+	}
+
+	/**
+	 * Resolve the handle and build the authorization URL, see {@see self::authorize()}.
+	 *
+	 * @param string $handle AT Protocol handle.
+	 * @param string $origin `settings` or `connectors`.
+	 * @return string|\WP_Error Authorization URL or error.
+	 */
+	private static function start_authorization( string $handle, string $origin ): string|\WP_Error {
 		/*
 		 * Rate-limit AFTER a successful `Resolver::resolve()`, not
 		 * before. The earlier ordering charged the per-user bucket on
@@ -597,6 +610,20 @@ class Client {
 	 * @return true|\WP_Error
 	 */
 	public static function handle_callback( string $code, string $state, string $iss = '' ): true|\WP_Error {
+		$result = self::finish_authorization( $code, $state, $iss );
+
+		return \is_wp_error( $result ) ? self::explain_connect_error( $result ) : $result;
+	}
+
+	/**
+	 * Exchange the code for tokens, see {@see self::handle_callback()}.
+	 *
+	 * @param string $code  Authorization code.
+	 * @param string $state CSRF state from query string.
+	 * @param string $iss   Issuer from query string; must match the resolved authorization server.
+	 * @return true|\WP_Error
+	 */
+	private static function finish_authorization( string $code, string $state, string $iss = '' ): true|\WP_Error {
 		$rate_limit = self::rate_limit_check();
 		if ( \is_wp_error( $rate_limit ) ) {
 			return $rate_limit;
@@ -2793,6 +2820,134 @@ class Client {
 	private const RATE_LIMIT_WINDOW = 900;
 
 	/**
+	 * Explain a connect error in words the person connecting can act on.
+	 *
+	 * The settings page, the Connectors card and the callback notice all
+	 * show what `authorize()` and `handle_callback()` return, so the
+	 * wording is decided here once. The resolver and session messages name
+	 * DIDs, PDS documents and OAuth state; they stay behind "Details:" for
+	 * support threads. Errors not listed keep their message: the plugin's
+	 * own rate limit, the DPoP key, a sign-in that could not be confirmed
+	 * or was made with a different account, and PAR or token errors that
+	 * carry the server's own text.
+	 *
+	 * Failures of the handle's verification file carry `source: handle`
+	 * (see {@see Resolver::from_handle_host()}): that file sits on the
+	 * handle's domain, often the person's own site, not on the account's
+	 * server, so they get their own advice whatever their code.
+	 *
+	 * @param \WP_Error $error  The error from the flow.
+	 * @param string    $handle The handle being connected, if known.
+	 * @return \WP_Error Same code and data, with the explained message.
+	 */
+	private static function explain_connect_error( \WP_Error $error, string $handle = '' ): \WP_Error {
+		$data = $error->get_error_data();
+
+		if ( \is_array( $data ) && 'handle' === ( $data['source'] ?? '' ) ) {
+			return self::explained_connect_error(
+				$error,
+				'atmosphere_upstream_rate_limited' === $error->get_error_code()
+					? \sprintf(
+						/* translators: %s: the handle entered to connect, without the leading @. */
+						\__( 'The domain of @%s is busy. Please try again in a few minutes.', 'atmosphere' ),
+						$handle
+					)
+					: \sprintf(
+						/* translators: %s: the handle entered to connect, without the leading @. */
+						\__( 'The domain of @%s did not answer as expected. Check the spelling. If you use your own domain as your handle, check that the domain is online and that no firewall or CDN blocks the request.', 'atmosphere' ),
+						$handle
+					)
+			);
+		}
+
+		switch ( $error->get_error_code() ) {
+			case 'atmosphere_invalid_handle':
+				$message = \__( 'Enter your full Bluesky or ATmosphere handle, like name.bsky.social.', 'atmosphere' );
+				break;
+
+			case 'atmosphere_resolve_handle':
+				$message = \sprintf(
+					/* translators: %s: the handle entered to connect, without the leading @. */
+					\__( 'No account was found for @%s. Check the spelling. If you use your own domain as your handle, check that its DNS record or verification file is still in place.', 'atmosphere' ),
+					$handle
+				);
+				break;
+
+			case 'atmosphere_invalid_did':
+			case 'atmosphere_unsupported_did':
+			case 'atmosphere_invalid_did_doc':
+			case 'atmosphere_no_pds':
+			case 'atmosphere_unsafe_pds':
+			case 'atmosphere_no_auth_server':
+			case 'atmosphere_unsafe_auth_server':
+			case 'atmosphere_incomplete_auth_meta':
+			case 'atmosphere_auth_meta_issuer_mismatch':
+			case 'atmosphere_unsafe_token_endpoint':
+			case 'atmosphere_unsafe_auth_endpoint':
+			case 'atmosphere_unsafe_par_endpoint':
+				$message = \__( 'Your account’s server sent an answer ATmosphere cannot use. If you run your own server, check its sign-in setup.', 'atmosphere' );
+				break;
+
+			// Any failed status, so a short outage lands here too: say to wait first.
+			case 'atmosphere_upstream_error':
+				$message = \__( 'Your account’s server did not answer as expected. Please try again in a few minutes. If you run your own server, check its sign-in setup.', 'atmosphere' );
+				break;
+
+			case 'atmosphere_upstream_rate_limited':
+				$message = \__( 'Your account’s server is busy. Please try again in a few minutes.', 'atmosphere' );
+				break;
+
+			case 'atmosphere_client_authentication':
+				$message = \__( 'Your site could not sign in to your account’s server. Please try again.', 'atmosphere' );
+				break;
+
+			case 'atmosphere_client_authentication_key':
+				$message = \__( 'ATmosphere could not use its signing key. Disconnect and connect again to create a new one.', 'atmosphere' );
+				break;
+
+			case 'http_request_failed':
+				$message = \__( 'Could not reach your account’s server. Please try again in a few minutes.', 'atmosphere' );
+				break;
+
+			case 'atmosphere_state':
+			case 'atmosphere_expired':
+			case 'atmosphere_session_malformed':
+				$message = \__( 'The connection attempt expired or was started in another tab. Please connect again.', 'atmosphere' );
+				break;
+
+			case 'atmosphere_legacy_session':
+			case 'atmosphere_decrypt':
+				$message = \__( 'The connection attempt could no longer be read, for example after a plugin update or a change of the site’s security keys. Please connect again.', 'atmosphere' );
+				break;
+
+			default:
+				return $error;
+		}
+
+		return self::explained_connect_error( $error, $message );
+	}
+
+	/**
+	 * The error with its message explained, technical text kept as details.
+	 *
+	 * @param \WP_Error $error   The error from the flow.
+	 * @param string    $message What went wrong, in plain words.
+	 * @return \WP_Error Same code and data.
+	 */
+	private static function explained_connect_error( \WP_Error $error, string $message ): \WP_Error {
+		return new \WP_Error(
+			$error->get_error_code(),
+			\sprintf(
+				/* translators: 1: what went wrong, in plain words; 2: the technical error message. */
+				\__( '%1$s Details: %2$s', 'atmosphere' ),
+				$message,
+				$error->get_error_message()
+			),
+			$error->get_error_data()
+		);
+	}
+
+	/**
 	 * Throttle OAuth start and callback per WordPress user.
 	 *
 	 * The admin-only capability gate keeps the surface narrow, but a
@@ -2898,7 +3053,7 @@ class Client {
 			} elseif ( $current_attempts >= self::RATE_LIMIT_MAX ) {
 				return new \WP_Error(
 					'atmosphere_rate_limited',
-					\__( 'Too many OAuth attempts. Please wait a few minutes and try again.', 'atmosphere' )
+					\__( 'Too many connection attempts. Please wait a few minutes and try again.', 'atmosphere' )
 				);
 			} else {
 				$next = ( $current_attempts + 1 ) . '|' . $current_expiry;
@@ -2922,7 +3077,7 @@ class Client {
 
 		return new \WP_Error(
 			'atmosphere_rate_limited',
-			\__( 'Too many OAuth attempts. Please wait a few minutes and try again.', 'atmosphere' )
+			\__( 'Too many connection attempts. Please wait a few minutes and try again.', 'atmosphere' )
 		);
 	}
 

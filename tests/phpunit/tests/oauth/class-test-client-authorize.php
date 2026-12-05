@@ -870,4 +870,210 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 			3
 		);
 	}
+
+	/**
+	 * A handle that is not a handle gets plain advice, with the resolver's
+	 * own message kept behind "Details:".
+	 */
+	public function test_authorize_explains_an_invalid_handle() {
+		$result = Client::authorize( 'not a handle' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_invalid_handle', $result->get_error_code() );
+		$this->assertStringStartsWith( 'Enter your full Bluesky or ATmosphere handle, like name.bsky.social.', $result->get_error_message() );
+		$this->assertStringContainsString( 'Details: Handle is not a valid DNS-style identifier.', $result->get_error_message() );
+	}
+
+	/**
+	 * A handle that resolves to no account names the handle and says what
+	 * to check.
+	 */
+	public function test_authorize_explains_a_handle_that_was_not_found() {
+		$this->stub_response( '/.well-known/atproto-did', 404, 'Not Found' );
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_resolve_handle', $result->get_error_code() );
+		$this->assertStringContainsString( 'No account was found for @alice.atmosphere-test.io.', $result->get_error_message() );
+		$this->assertStringContainsString( 'Details:', $result->get_error_message() );
+	}
+
+	/**
+	 * A DID document without a PDS is the account's server answering
+	 * wrongly, not something the person connecting can fix.
+	 */
+	public function test_authorize_explains_a_server_that_answers_wrongly() {
+		$this->stub_response( '/.well-known/atproto-did', 200, 'did:plc:test' );
+		$this->stub_response(
+			'plc.directory/did:plc:test',
+			200,
+			array(
+				'id'      => 'did:plc:test',
+				'service' => array(),
+			)
+		);
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_no_pds', $result->get_error_code() );
+		$this->assertStringStartsWith( 'Your account’s server sent an answer ATmosphere cannot use.', $result->get_error_message() );
+	}
+
+	/**
+	 * A failed status on a later hop can be a short outage, so it says to
+	 * try again before it mentions the server's setup.
+	 */
+	public function test_authorize_says_to_wait_when_the_account_server_fails() {
+		$this->stub_response( '/.well-known/atproto-did', 200, 'did:plc:test' );
+		$this->stub_response( 'plc.directory/did:plc:test', 503, 'Service Unavailable' );
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_upstream_error', $result->get_error_code() );
+		$this->assertStringStartsWith( 'Your account’s server did not answer as expected. Please try again in a few minutes.', $result->get_error_message() );
+	}
+
+	/**
+	 * A callback without its flow (expired, or started in another tab)
+	 * asks to connect again instead of naming the OAuth state.
+	 */
+	public function test_handle_callback_explains_a_lost_connect_attempt() {
+		$result = Client::handle_callback( 'code-123', 'state-abc' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_state', $result->get_error_code() );
+		$this->assertStringStartsWith( 'The connection attempt expired or was started in another tab. Please connect again.', $result->get_error_message() );
+	}
+
+	/**
+	 * Every error the connect flow can return is decided: explained, or
+	 * kept on purpose. A new code fails here until it is one or the other.
+	 */
+	public function test_every_connect_error_code_is_decided() {
+		$root = \dirname( __DIR__, 4 ) . '/includes/oauth/';
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin source, not a remote URL.
+		$source = (string) \file_get_contents( $root . 'class-resolver.php' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin source, not a remote URL.
+		$client = (string) \file_get_contents( $root . 'class-client.php' );
+
+		// The flow methods of the client and the helpers they call, up to the next docblock.
+		foreach ( array( 'start_authorization', 'authorize_via_par', 'finish_authorization', 'rate_limit_check' ) as $method ) {
+			$this->assertSame( 1, \preg_match( '/function ' . $method . '\(.*?(?=\n\t\/\*\*)/s', $client, $body ), $method );
+			$source .= $body[0];
+		}
+
+		// Helpers the flow calls: the client assertion and the DPoP key.
+		foreach ( array( 'class-client-authentication.php', 'class-dpop.php' ) as $file ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin source, not a remote URL.
+			$source .= (string) \file_get_contents( $root . $file );
+		}
+
+		\preg_match_all( "/new \\\\WP_Error\\(\\s*'(atmosphere_[a-z_]+)'/", $source, $matches );
+		$codes = \array_unique( \array_merge( $matches[1], array( 'http_request_failed' ) ) );
+		$this->assertContains( 'atmosphere_state', $codes, 'The client methods were read.' );
+		$this->assertContains( 'atmosphere_no_pds', $codes, 'The resolver was read.' );
+		$this->assertContains( 'atmosphere_rate_limited', $codes, 'The rate limit was read.' );
+		$this->assertContains( 'atmosphere_client_authentication', $codes, 'Client authentication was read.' );
+		$this->assertContains( 'atmosphere_dpop_keygen_failed', $codes, 'The DPoP key was read.' );
+
+		/*
+		 * Kept on purpose: the PAR and token errors carry the server's own
+		 * text, the DPoP proof is internal, and the plugin's rate limit, the
+		 * missing EC support, the unconfirmed sign-in and the sign-in with a
+		 * different account are already plain words.
+		 */
+		$kept = array( 'atmosphere_dpop', 'atmosphere_par', 'atmosphere_token', 'atmosphere_rate_limited', 'atmosphere_dpop_keygen_failed', 'atmosphere_issuer_mismatch', 'atmosphere_account_mismatch' );
+
+		$explain = new \ReflectionMethod( Client::class, 'explain_connect_error' );
+
+		foreach ( $codes as $code ) {
+			$result = $explain->invoke( null, new \WP_Error( $code, 'technical' ), 'alice.example.com' );
+
+			$this->assertSame( $code, $result->get_error_code() );
+
+			if ( \in_array( $code, $kept, true ) ) {
+				$this->assertSame( 'technical', $result->get_error_message(), $code . ' should keep its message.' );
+			} else {
+				$this->assertStringEndsWith( 'Details: technical', $result->get_error_message(), $code . ' is not explained.' );
+			}
+		}
+	}
+
+	/**
+	 * A rate limit on the handle's own domain says to wait, and names the domain.
+	 */
+	public function test_authorize_explains_a_busy_handle_domain() {
+		$this->stub_response( '/.well-known/atproto-did', 429, 'Too Many Requests' );
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_upstream_rate_limited', $result->get_error_code() );
+		$this->assertStringStartsWith( 'The domain of @alice.atmosphere-test.io is busy.', $result->get_error_message() );
+	}
+
+	/**
+	 * The handle's verification file sits on the handle's own domain, so its
+	 * failures point there, not at the account's server.
+	 */
+	public function test_authorize_points_a_failing_handle_domain_at_the_domain() {
+		$this->stub_response( '/.well-known/atproto-did', 503, 'Service Unavailable' );
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'atmosphere_upstream_error', $result->get_error_code() );
+		$this->assertSame( 503, $result->get_error_data()['upstream_status'] );
+		$this->assertStringStartsWith( 'The domain of @alice.atmosphere-test.io did not answer as expected.', $result->get_error_message() );
+	}
+
+	/**
+	 * A handle domain that can't be reached at all gets the same advice
+	 * instead of the transport error.
+	 */
+	public function test_authorize_points_an_unreachable_handle_domain_at_the_domain() {
+		\add_filter(
+			'pre_http_request',
+			static function ( $response, $args, $url ) {
+				return \str_contains( $url, '/.well-known/atproto-did' )
+					? new \WP_Error( 'http_request_failed', 'cURL error 6: Could not resolve host' )
+					: $response;
+			},
+			10,
+			3
+		);
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertWPError( $result );
+		$this->assertStringStartsWith( 'The domain of @alice.atmosphere-test.io did not answer as expected. Check the spelling.', $result->get_error_message() );
+		$this->assertStringNotContainsString( 'your site', $result->get_error_message() );
+	}
+
+	/**
+	 * A transport error on a later hop names the account's server, with
+	 * the cURL text only behind "Details:".
+	 */
+	public function test_authorize_explains_an_unreachable_account_server() {
+		$this->stub_response( '/.well-known/atproto-did', 200, 'did:plc:test' );
+		\add_filter(
+			'pre_http_request',
+			static function ( $response, $args, $url ) {
+				return \str_contains( $url, 'plc.directory' )
+					? new \WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out' )
+					: $response;
+			},
+			10,
+			3
+		);
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertWPError( $result );
+		$this->assertStringStartsWith( 'Could not reach your account’s server.', $result->get_error_message() );
+		$this->assertStringEndsWith( 'Details: cURL error 28: Operation timed out', $result->get_error_message() );
+	}
 }
