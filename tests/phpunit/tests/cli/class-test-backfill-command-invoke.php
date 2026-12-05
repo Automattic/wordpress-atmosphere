@@ -384,7 +384,7 @@ class Test_Backfill_Command_Invoke extends \WP_UnitTestCase {
 		} catch ( \WP_CLI_Halt $e ) {
 			$warnings = \implode( "\n", \WP_CLI::messages( 'warning' ) );
 
-			$this->assertStringContainsString( 'ATmosphere rate limit reached', $warnings );
+			$this->assertStringContainsString( 'Your account’s server is limiting requests', $warnings );
 
 			if ( $expects_reset ) {
 				$this->assertStringContainsString( 'resets in about', $warnings );

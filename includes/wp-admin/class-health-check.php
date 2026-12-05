@@ -221,7 +221,7 @@ class Health_Check {
 			$result['label']       = \__( 'Your site is not connected to the ATmosphere yet', 'atmosphere' );
 			$result['description'] = \sprintf(
 				'<p>%s</p>',
-				\__( 'Connect an ATmosphere account to start sharing posts and comments.', 'atmosphere' )
+				\__( 'Connect your Bluesky account, or any other ATmosphere account, to start sharing posts and comments.', 'atmosphere' )
 			);
 
 			return $result;

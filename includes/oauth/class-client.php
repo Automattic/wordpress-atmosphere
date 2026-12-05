@@ -1477,7 +1477,7 @@ class Client {
 
 				return new \WP_Error(
 					'atmosphere_client_configuration',
-					\__( 'The authorization server rejected this site’s OAuth client configuration. Check ATmosphere Site Health before trying again.', 'atmosphere' ),
+					\__( 'Your account’s server rejected this site’s login setup. Check Site Health before trying again.', 'atmosphere' ),
 					array(
 						'status'        => $status,
 						'refresh_error' => $error,

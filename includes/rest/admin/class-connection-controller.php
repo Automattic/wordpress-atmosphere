@@ -157,7 +157,7 @@ class Connection_Controller extends \WP_REST_Controller {
 		if ( '' === $handle ) {
 			return new WP_Error(
 				'atmosphere_missing_handle',
-				\__( 'Enter your ATmosphere handle to connect.', 'atmosphere' ),
+				\__( 'Enter your Bluesky or ATmosphere handle to connect.', 'atmosphere' ),
 				array( 'status' => 400 )
 			);
 		}
