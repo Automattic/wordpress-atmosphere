@@ -2302,7 +2302,7 @@ class Atmosphere {
 							),
 							'needs_reconnect' => array(
 								'type'        => 'boolean',
-								'description' => \__( 'Whether reconnecting the Bluesky account is still required before sharing can succeed.', 'atmosphere' ),
+								'description' => \__( 'Whether reconnecting the ATmosphere account is still required before sharing can succeed.', 'atmosphere' ),
 							),
 							'time'            => array(
 								'type'        => 'integer',
@@ -2369,7 +2369,7 @@ class Atmosphere {
 	 * live connection check drops the flag once the operator has
 	 * reconnected, so a stale per-post error can't keep claiming the site
 	 * is disconnected. The stored message of a reconnect-class failure is
-	 * that same claim in prose ("Reconnect your Bluesky account …"), so it
+	 * that same claim in prose ("Reconnect your ATmosphere account …"), so it
 	 * is suppressed on the same condition: the surface would otherwise say
 	 * "update the post to try again" and "reconnect your account" at once.
 	 *
@@ -2668,7 +2668,7 @@ class Atmosphere {
 
 		$reason = new \WP_Error(
 			self::ERROR_SKIPPED_DISCONNECTED,
-			\__( 'Not shared: your site was not connected to Bluesky when this post was published.', 'atmosphere' )
+			\__( 'Not shared: your site was not connected to the ATmosphere when this post was published.', 'atmosphere' )
 		);
 
 		\delete_post_meta( $post->ID, self::META_SHARE_PENDING );

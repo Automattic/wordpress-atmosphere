@@ -384,7 +384,7 @@ class Test_Backfill_Command_Invoke extends \WP_UnitTestCase {
 		} catch ( \WP_CLI_Halt $e ) {
 			$warnings = \implode( "\n", \WP_CLI::messages( 'warning' ) );
 
-			$this->assertStringContainsString( 'Bluesky rate limit reached', $warnings );
+			$this->assertStringContainsString( 'Your account’s server is limiting requests', $warnings );
 
 			if ( $expects_reset ) {
 				$this->assertStringContainsString( 'resets in about', $warnings );
@@ -420,7 +420,7 @@ class Test_Backfill_Command_Invoke extends \WP_UnitTestCase {
 			$this->run_command( array( 'post-type' => 'not_a_real_type' ) );
 			$this->fail( 'Expected WP_CLI_Halt for an unsupported --post-type.' );
 		} catch ( \WP_CLI_Halt $e ) {
-			$this->assertStringContainsString( 'not configured to sync', $e->getMessage() );
+			$this->assertStringContainsString( 'not configured to publish', $e->getMessage() );
 		}
 	}
 
@@ -523,7 +523,7 @@ class Test_Backfill_Command_Invoke extends \WP_UnitTestCase {
 			$this->run_command( array() );
 			$this->fail( 'Expected WP_CLI_Halt when not connected.' );
 		} catch ( \WP_CLI_Halt $e ) {
-			$this->assertStringContainsString( 'Not connected to AT Protocol', $e->getMessage() );
+			$this->assertStringContainsString( 'not connected to the ATmosphere', $e->getMessage() );
 		}
 	}
 
@@ -575,7 +575,7 @@ class Test_Backfill_Command_Invoke extends \WP_UnitTestCase {
 		);
 
 		$warnings = \implode( "\n", \WP_CLI::messages( 'warning' ) );
-		$this->assertStringContainsString( 'no Bluesky publication to update', $warnings );
+		$this->assertStringContainsString( 'no Bluesky post to update', $warnings );
 
 		$successes = \implode( "\n", \WP_CLI::messages( 'success' ) );
 		$this->assertStringContainsString( '1 skipped', $successes );

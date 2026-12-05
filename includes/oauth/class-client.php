@@ -1428,7 +1428,7 @@ class Client {
 				 */
 				return new \WP_Error(
 					'atmosphere_needs_reauth',
-					\__( 'AT Protocol session expired. Reconnect to resume publishing.', 'atmosphere' ),
+					\__( 'Your ATmosphere session has expired. Reconnect to resume publishing.', 'atmosphere' ),
 					array(
 						'status'        => $status,
 						'refresh_error' => $error,
@@ -1465,7 +1465,7 @@ class Client {
 
 					return new \WP_Error(
 						'atmosphere_needs_reauth',
-						\__( 'AT Protocol session expired. Reconnect to resume publishing.', 'atmosphere' ),
+						\__( 'Your ATmosphere session has expired. Reconnect to resume publishing.', 'atmosphere' ),
 						array(
 							'status'        => $status,
 							'refresh_error' => $error,
@@ -1477,7 +1477,7 @@ class Client {
 
 				return new \WP_Error(
 					'atmosphere_client_configuration',
-					\__( 'The authorization server rejected this site’s OAuth client configuration. Check ATmosphere Site Health before trying again.', 'atmosphere' ),
+					\__( 'Your account’s server rejected this site’s login setup. Check Site Health before trying again.', 'atmosphere' ),
 					array(
 						'status'        => $status,
 						'refresh_error' => $error,
@@ -1521,7 +1521,7 @@ class Client {
 
 			return new \WP_Error(
 				'atmosphere_needs_reauth',
-				\__( 'The server that hosts your ATmosphere account answered for a different account. Reconnect to resume publishing.', 'atmosphere' ),
+				\__( 'Your account’s server answered for a different account. Reconnect to resume publishing.', 'atmosphere' ),
 				array(
 					'status'        => $status,
 					'refresh_error' => 'account_mismatch',
@@ -1643,7 +1643,7 @@ class Client {
 	}
 
 	/**
-	 * Failure codes resolvable only by reconnecting the Bluesky account.
+	 * Failure codes resolvable only by reconnecting the ATmosphere account.
 	 *
 	 * Consumed by the `atmosphere_publish_error` REST field as the
 	 * `needs_reconnect` flag so the editor panel never keeps its own
@@ -1754,13 +1754,13 @@ class Client {
 		if ( $key_changed ) {
 			return new \WP_Error(
 				'atmosphere_key_changed',
-				\__( 'Your site’s security keys have changed, so the saved Bluesky login can no longer be read. Reconnect your Bluesky account to resume sharing.', 'atmosphere' )
+				\__( 'Your site’s security keys have changed, so the saved ATmosphere login can no longer be read. Reconnect your ATmosphere account to resume sharing.', 'atmosphere' )
 			);
 		}
 
 		return new \WP_Error(
 			'atmosphere_decrypt',
-			\__( 'The saved Bluesky login could not be read. Reconnect your Bluesky account to resume sharing.', 'atmosphere' )
+			\__( 'The saved ATmosphere login could not be read. Reconnect your ATmosphere account to resume sharing.', 'atmosphere' )
 		);
 	}
 
@@ -2323,7 +2323,7 @@ class Client {
 			if ( ! empty( $conn['needs_reauth'] ) ) {
 				return new \WP_Error(
 					'atmosphere_needs_reauth',
-					\__( 'AT Protocol session expired during concurrent refresh. Reconnect to resume publishing.', 'atmosphere' )
+					\__( 'Your ATmosphere session has expired. Reconnect to resume publishing.', 'atmosphere' )
 				);
 			}
 
@@ -2355,12 +2355,12 @@ class Client {
 		if ( ! empty( $conn['needs_reauth'] ) ) {
 			return new \WP_Error(
 				'atmosphere_needs_reauth',
-				\__( 'AT Protocol session expired. Reconnect to resume publishing.', 'atmosphere' )
+				\__( 'Your ATmosphere session has expired. Reconnect to resume publishing.', 'atmosphere' )
 			);
 		}
 
 		if ( empty( $conn['access_token'] ) ) {
-			return new \WP_Error( 'atmosphere_not_connected', \__( 'Not connected to AT Protocol.', 'atmosphere' ) );
+			return new \WP_Error( 'atmosphere_not_connected', \__( 'Your site is not connected to the ATmosphere.', 'atmosphere' ) );
 		}
 
 		// Refresh if expiring within 5 minutes.
