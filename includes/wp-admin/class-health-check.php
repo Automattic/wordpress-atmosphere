@@ -347,7 +347,7 @@ class Health_Check {
 			$result['label']          = \__( 'Your account’s server cannot reach this site', 'atmosphere' );
 			$result['description']    = \sprintf(
 				'<p>%s</p>',
-				\esc_html__( 'Your account’s server requires your site to use HTTPS before you can connect. Talk to your web host about turning on HTTPS for your site. Once your site is served over HTTPS, connect again.', 'atmosphere' )
+				\esc_html__( 'Your account’s server requires your site to use HTTPS before you can connect. If the HTTPS check from WordPress on this screen says your site already supports HTTPS, follow its steps to switch. Otherwise, talk to your web host about turning on HTTPS for your site. Once your site is served over HTTPS, connect again.', 'atmosphere' )
 			);
 			// Core's own HTTPS link, so a host can point it at its instructions.
 			$result['actions'] = self::external_link(
