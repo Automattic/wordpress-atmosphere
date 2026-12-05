@@ -163,7 +163,7 @@ class Health_Check {
 				$result['label']          = \__( 'ATmosphere cannot read its signing key', 'atmosphere' );
 				$result['description']    = \sprintf(
 					'<p>%s</p>',
-					\__( 'The saved login can no longer be renewed because the key that signs in to your account could not be read. This usually happens after the security keys in wp-config.php changed. Disconnect and connect again to create a new key.', 'atmosphere' )
+					\__( 'The saved login can no longer be renewed because the key that signs in to your account could not be read. Disconnect and connect again to create a new key.', 'atmosphere' )
 				);
 				$result['actions']        = self::reconnect_action();
 			} elseif ( 'client_configuration' === $blocker ) {
@@ -171,16 +171,36 @@ class Health_Check {
 				$result['badge']['color'] = 'red';
 				$result['label']          = \__( 'Your account’s server rejected this site’s login setup', 'atmosphere' );
 				$result['description']    = \sprintf(
-					'<p>%s</p>',
-					\__( 'The saved login remains available, but your account’s server rejected its latest renewal. Further down this screen, check whether your account’s server can reach this site. If that check passed, it is listed under Passed tests. That check runs from your own server, so it cannot see a firewall that blocks only your account’s server, such as Cloudflare’s bot protection. Make sure security or caching software and any firewall in front of your site allow the client-metadata endpoint. A protection that cannot make an exception for it, like Bot Fight Mode on the free Cloudflare plan, has to be turned off. ATmosphere tries again on its own, and this message goes away after the next successful renewal.', 'atmosphere' )
+					'<p>%1$s</p><p>%2$s</p><p>%3$s</p>',
+					\esc_html__( 'The saved login remains available, but your account’s server rejected its latest renewal. ATmosphere tries again on its own, and this message goes away after the next successful renewal.', 'atmosphere' ),
+					\sprintf(
+						/* translators: %s: "client-metadata", the part of the address to allow. */
+						\esc_html__( 'A common cause is a firewall, security plugin or caching plugin that stops your account’s server from reading the small file this site uses to identify itself. Allow requests to addresses that contain %s, or, in a plugin that limits which plugins may use the REST API, allow ATmosphere. Turn off any protection that cannot make that exception.', 'atmosphere' ),
+						'<code>client-metadata</code>'
+					),
+					\esc_html__( 'The reachability check further down this screen runs from your own server, so it can pass even when only your account’s server is blocked.', 'atmosphere' )
 				);
+
+				// No loopback here: only the admin's own request can give Cloudflare away.
+				if ( self::behind_cloudflare( array() ) ) {
+					$result['description'] .= \sprintf(
+						'<p>%s</p>',
+						\esc_html__( 'This site is served through Cloudflare, and its bot protection is a common cause.', 'atmosphere' )
+					) . self::cloudflare_advice();
+				}
 			} elseif ( self::renewal_is_failing( $status ) ) {
 				$result['status']         = 'recommended';
 				$result['badge']['color'] = 'orange';
 				$result['label']          = \__( 'ATmosphere could not renew its login recently', 'atmosphere' );
 				$result['description']    = \sprintf(
-					'<p>%s</p>',
-					\__( 'This site is still connected, but its latest attempt to renew the saved login failed. If this keeps happening the login will expire. The Info tab lists the error under Last Login Renewal.', 'atmosphere' )
+					'<p>%1$s</p><p><code>%2$s</code></p>',
+					\esc_html__( 'This site is still connected, but its latest attempt to renew the saved login failed. ATmosphere tries again on its own, and this message goes away after the next successful renewal. If it keeps failing, the login will expire and you will need to connect again. The error was:', 'atmosphere' ),
+					\esc_html( self::last_error_text( $status ) )
+				);
+				$result['actions']        = \sprintf(
+					'<p><a href="%1$s">%2$s</a></p>',
+					\esc_url( \admin_url( 'site-health.php?tab=debug' ) ),
+					\esc_html__( 'See the last successful and failed renewal in the Info tab', 'atmosphere' )
 				);
 			} elseif ( self::renewal_is_stale( $status ) ) {
 				$result['status']         = 'recommended';
@@ -193,6 +213,10 @@ class Health_Check {
 						\__( 'This site is still connected, but its saved login has not been renewed for more than %s. Configure a real server cron to run WordPress scheduled tasks so the connection does not expire while the site has little traffic.', 'atmosphere' ),
 						\human_time_diff( \time() - self::RENEWAL_STALE_AFTER )
 					)
+				);
+				$result['actions'] = self::external_link(
+					'https://developer.wordpress.org/plugins/cron/hooking-wp-cron-into-the-system-task-scheduler/',
+					\__( 'Learn how to run scheduled tasks from a server cron', 'atmosphere' )
 				);
 			} elseif ( is_legacy_connection() ) {
 				$result['status']         = 'recommended';
@@ -323,7 +347,12 @@ class Health_Check {
 			$result['label']          = \__( 'Your account’s server cannot reach this site', 'atmosphere' );
 			$result['description']    = \sprintf(
 				'<p>%s</p>',
-				\esc_html__( 'Your account’s server requires your site to use HTTPS before you can connect. Once your site is served over HTTPS, connect again.', 'atmosphere' )
+				\esc_html__( 'Your account’s server requires your site to use HTTPS before you can connect. If the HTTPS check from WordPress on this screen says your site already supports HTTPS, follow its steps to switch. Otherwise, talk to your web host about turning on HTTPS for your site. Once your site is served over HTTPS, connect again.', 'atmosphere' )
+			);
+			// Core's own HTTPS link, so a host can point it at its instructions.
+			$result['actions'] = self::external_link(
+				\wp_get_update_https_url(),
+				\__( 'Learn more about HTTPS for WordPress', 'atmosphere' )
 			);
 
 			return $result;
@@ -342,28 +371,12 @@ class Health_Check {
 		$response = \wp_remote_get( $url, $args + array( 'sslverify' => true ) );
 		$problem  = self::client_metadata_problem( $response, $url );
 
-		/*
-		 * Rule advice for sites behind Cloudflare, shared by the passing and
-		 * the critical result. Cloudflare's rule builder offers URI Path
-		 * first, which leaves out the query string, so it would never match
-		 * the `?rest_route=` address of a site with plain permalinks.
-		 */
-		$cloudflare_advice = \sprintf(
-			'<p>%1$s</p><p>%2$s</p>',
-			\sprintf(
-				/* translators: %s: "client-metadata", the part of the address to match. */
-				\esc_html__( 'If you use Super Bot Fight Mode, add a rule in Cloudflare that skips it when the URI field contains %s. Do not use the URI Path field. It leaves out the part of the address that sites with plain permalinks use.', 'atmosphere' ),
-				'<code>client-metadata</code>'
-			),
-			\esc_html__( 'Bot Fight Mode on the free Cloudflare plan cannot be skipped by a rule. If you use it, turn it off.', 'atmosphere' )
-		);
-
 		if ( '' === $problem ) {
 			if ( self::behind_cloudflare( $response ) ) {
 				$result['description'] .= \sprintf(
 					'<p>%s</p>',
 					\esc_html__( 'This site is served through Cloudflare. This check runs from your own server, so it passes even when Cloudflare’s bot protection blocks your account’s server. If your login stops renewing, check that protection.', 'atmosphere' )
-				) . $cloudflare_advice;
+				) . self::cloudflare_advice();
 			}
 
 			return $result;
@@ -419,10 +432,51 @@ class Health_Check {
 			$result['description'] .= \sprintf(
 				'<p>%s</p>',
 				\esc_html__( 'This site is served through Cloudflare. Its bot protection may be what blocks this request.', 'atmosphere' )
-			) . $cloudflare_advice;
+			) . self::cloudflare_advice();
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Rule advice for sites behind Cloudflare.
+	 *
+	 * Shared by the reachability results and the rejected-renewal result.
+	 * Cloudflare's rule builder offers URI Path first, which leaves out the
+	 * query string, so it would never match the `?rest_route=` address of a
+	 * site with plain permalinks.
+	 *
+	 * @return string HTML paragraphs.
+	 */
+	private static function cloudflare_advice(): string {
+		return \sprintf(
+			'<p>%1$s</p><p>%2$s</p>',
+			\sprintf(
+				/* translators: %s: "client-metadata", the part of the address to match. */
+				\esc_html__( 'If you use Super Bot Fight Mode, add a rule in Cloudflare that skips it when the URI field contains %s. Do not use the URI Path field. It leaves out the part of the address that sites with plain permalinks use.', 'atmosphere' ),
+				'<code>client-metadata</code>'
+			),
+			\esc_html__( 'Bot Fight Mode on the free Cloudflare plan cannot be skipped by a rule. If you use it, turn it off.', 'atmosphere' )
+		) . self::external_link(
+			'https://developers.cloudflare.com/waf/custom-rules/skip/',
+			\__( 'Learn how to skip Super Bot Fight Mode in Cloudflare', 'atmosphere' )
+		);
+	}
+
+	/**
+	 * A link to documentation outside this site, as core marks its own.
+	 *
+	 * @param string $url  The documentation URL.
+	 * @param string $text The link text.
+	 * @return string HTML paragraph.
+	 */
+	private static function external_link( string $url, string $text ): string {
+		return \sprintf(
+			'<p><a href="%1$s" target="_blank" rel="noopener noreferrer">%2$s<span class="screen-reader-text"> %3$s</span><span aria-hidden="true" class="dashicons dashicons-external"></span></a></p>',
+			\esc_url( $url ),
+			\esc_html( $text ),
+			\esc_html__( '(opens in a new tab)', 'atmosphere' )
+		);
 	}
 
 	/**
@@ -861,12 +915,23 @@ class Health_Check {
 			\__( '%1$s (last failure %2$s ago: %3$s)', 'atmosphere' ),
 			$success,
 			\human_time_diff( (int) $status['last_failure'], \time() ),
-			'' !== (string) ( $status['last_error'] ?? '' )
-				? (string) $status['last_error']
-				// A markup-only server code sanitizes to '', which `??`
-				// alone would render as a dangling colon.
-				: \__( 'unknown', 'atmosphere' )
+			self::last_error_text( $status )
 		);
+	}
+
+	/**
+	 * The error of the last failed renewal, or "unknown".
+	 *
+	 * A markup-only server code sanitizes to '', which `??` alone would
+	 * render as a dangling colon.
+	 *
+	 * @param array $status Refresh status from {@see Client::refresh_status()}.
+	 * @return string Unescaped error text.
+	 */
+	private static function last_error_text( array $status ): string {
+		$error = (string) ( $status['last_error'] ?? '' );
+
+		return '' !== $error ? $error : \__( 'unknown', 'atmosphere' );
 	}
 
 	/**
