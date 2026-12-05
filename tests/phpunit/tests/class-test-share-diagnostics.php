@@ -1300,7 +1300,7 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 	public function test_admin_only_fixes_name_the_administrator() {
 		$explain = new \ReflectionMethod( Atmosphere::class, 'explain_publish_error' );
 
-		foreach ( array( 'atmosphere_client_configuration', 'atmosphere_client_authentication', 'atmosphere_client_authentication_key', 'atmosphere_missing_tid' ) as $code ) {
+		foreach ( array( 'atmosphere_client_configuration', 'atmosphere_client_authentication', 'atmosphere_client_authentication_key', 'atmosphere_missing_tid', 'atmosphere_no_refresh' ) as $code ) {
 			$this->assertStringContainsString( 'dministrator', $explain->invoke( null, new \WP_Error( $code, 'technical' ) ), $code );
 		}
 
@@ -1309,6 +1309,9 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 
 		// An incomplete record repeats on every update, so it says so.
 		$this->assertStringContainsString( 'Updating the post again will not help.', $explain->invoke( null, new \WP_Error( 'atmosphere_missing_tid', 'technical' ) ) );
+
+		// Without a saved renewal token nothing renews later, so it does not say "just now".
+		$this->assertStringNotContainsString( 'just now', $explain->invoke( null, new \WP_Error( 'atmosphere_no_refresh', 'technical' ) ) );
 	}
 
 	/**

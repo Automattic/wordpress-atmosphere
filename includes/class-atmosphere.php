@@ -3345,7 +3345,7 @@ class Atmosphere {
 					: $stopped;
 
 			case 'atmosphere_missing_tid':
-				return \__( 'ATmosphere’s saved record of this post is incomplete, so the shared post cannot be updated. Updating the post again will not help. Ask an administrator to contact ATmosphere support.', 'atmosphere' );
+				return \__( 'ATmosphere’s saved record of this post is incomplete, so the shared post cannot be updated. Updating the post again will not help. Ask an administrator to report it in the ATmosphere support forum on WordPress.org.', 'atmosphere' );
 
 			case 'atmosphere_refresh_on_hold':
 				/*
@@ -3370,8 +3370,11 @@ class Atmosphere {
 			case 'atmosphere_refresh_locked':
 			case 'atmosphere_refresh_lock_expiring':
 			case 'atmosphere_disconnected_mid_refresh':
-			case 'atmosphere_no_refresh':
 				return \__( 'The login to your ATmosphere account could not be renewed just now.', 'atmosphere' );
+
+			// No renewal token is saved, so waiting will not help.
+			case 'atmosphere_no_refresh':
+				return \__( 'The login to your ATmosphere account can no longer be renewed. An administrator needs to reconnect it.', 'atmosphere' );
 
 			case 'atmosphere_client_configuration':
 				return \__( 'Your account’s server rejected this site’s login setup. An administrator can find the fix in Site Health.', 'atmosphere' );
