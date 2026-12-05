@@ -895,7 +895,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 
 		$this->assertWPError( $result );
 		$this->assertSame( 'atmosphere_resolve_handle', $result->get_error_code() );
-		$this->assertStringContainsString( 'No ATmosphere account was found for @alice.atmosphere-test.io.', $result->get_error_message() );
+		$this->assertStringContainsString( 'No account was found for @alice.atmosphere-test.io.', $result->get_error_message() );
 		$this->assertStringContainsString( 'Details:', $result->get_error_message() );
 	}
 

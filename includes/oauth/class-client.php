@@ -2868,7 +2868,7 @@ class Client {
 			case 'atmosphere_resolve_handle':
 				$message = \sprintf(
 					/* translators: %s: the handle entered to connect, without the leading @. */
-					\__( 'No ATmosphere account was found for @%s. Check the spelling. If you use your own domain as your handle, check that its DNS record or verification file is still in place.', 'atmosphere' ),
+					\__( 'No account was found for @%s. Check the spelling. If you use your own domain as your handle, check that its DNS record or verification file is still in place.', 'atmosphere' ),
 					$handle
 				);
 				break;
