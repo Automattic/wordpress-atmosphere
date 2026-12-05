@@ -3299,11 +3299,104 @@ class Atmosphere {
 			self::META_LAST_PUBLISH_ERROR,
 			array(
 				'code'     => (string) $error->get_error_code(),
-				'message'  => truncate_text( sanitize_text( $error->get_error_message() ), 300 ),
+				'message'  => truncate_text( sanitize_text( self::explain_publish_error( $error ) ), 300 ),
 				'retrying' => $retrying,
 				'time'     => \time(),
 			)
 		);
+	}
+
+	/**
+	 * The message the editor shows for a failed share.
+	 *
+	 * The plugin's own failure messages name CIDs, TIDs, DPoP proofs and
+	 * filter return shapes or token refresh locks, which an author cannot
+	 * act on. Those get plain words here; the technical text is already in
+	 * the debug log, written by {@see self::log_cron_error()} before every
+	 * failure is recorded. Every other error keeps its message: the plain
+	 * ones the plugin writes for authors, and the text the account's
+	 * server sent.
+	 *
+	 * @param \WP_Error $error The failure.
+	 * @return string Message for the editor, not yet sanitized.
+	 */
+	private static function explain_publish_error( \WP_Error $error ): string {
+		switch ( $error->get_error_code() ) {
+			case 'atmosphere_missing_cid':
+			case 'atmosphere_missing_uri':
+				return \__( 'Your account’s server sent an incomplete answer.', 'atmosphere' );
+
+			case 'atmosphere_thread_rollback_failed':
+				$stopped  = \__( 'Sharing stopped partway, and the posts already on Bluesky could not be removed. Delete them on Bluesky before anyone updates this post, or it will be shared twice.', 'atmosphere' );
+				$data     = $error->get_error_data();
+				$original = \is_array( $data ) ? ( $data[ Publisher::ERROR_KEY_ORIGINAL ] ?? null ) : null;
+
+				/*
+				 * Keep why it stopped, often the server's own reason. It is
+				 * shortened first, so the whole text fits the 300 characters
+				 * `record_publish_error()` stores without cutting the sentence.
+				 */
+				return $original instanceof \WP_Error
+					? $stopped . ' ' . \sprintf(
+						/* translators: %s: why sharing stopped, as explained for the editor. */
+						\__( 'The reason was: %s', 'atmosphere' ),
+						truncate_text( self::explain_publish_error( $original ), 110 )
+					)
+					: $stopped;
+
+			case 'atmosphere_missing_tid':
+				return \__( 'ATmosphere’s saved record of this post is incomplete, so the shared post cannot be updated. Updating the post again will not help. Ask an administrator to report it in the ATmosphere support forum on WordPress.org.', 'atmosphere' );
+
+			case 'atmosphere_refresh_on_hold':
+				/*
+				 * The hold follows a failure that waiting won't fix, and
+				 * carries its code as `cause` (see `Client::REFRESH_HOLD_CODES`).
+				 * That failure's advice is what helps, so explain the cause.
+				 */
+				$data  = $error->get_error_data();
+				$cause = \is_array( $data ) ? (string) ( $data['cause'] ?? '' ) : '';
+
+				if ( '' !== $cause && 'atmosphere_refresh_on_hold' !== $cause ) {
+					$explained = self::explain_publish_error( new \WP_Error( $cause, '' ) );
+
+					if ( '' !== $explained ) {
+						return $explained;
+					}
+				}
+
+				return \__( 'The login to your ATmosphere account could not be renewed just now.', 'atmosphere' );
+
+			case 'atmosphere_refresh':
+			case 'atmosphere_refresh_locked':
+			case 'atmosphere_refresh_lock_expiring':
+			case 'atmosphere_disconnected_mid_refresh':
+				return \__( 'The login to your ATmosphere account could not be renewed just now.', 'atmosphere' );
+
+			// No renewal token is saved, so waiting will not help.
+			case 'atmosphere_no_refresh':
+				return \__( 'The login to your ATmosphere account can no longer be renewed. An administrator needs to reconnect it.', 'atmosphere' );
+
+			case 'atmosphere_client_configuration':
+				return \__( 'Your account’s server rejected this site’s login setup. An administrator can find the fix in Site Health.', 'atmosphere' );
+
+			case 'atmosphere_client_authentication':
+				return \__( 'Your site could not sign in to your account’s server. An administrator can find out more in Site Health.', 'atmosphere' );
+
+			case 'atmosphere_client_authentication_key':
+				return \__( 'ATmosphere could not use its signing key. An administrator needs to disconnect and connect again to create a new one.', 'atmosphere' );
+
+			case 'atmosphere_rate_limited':
+				return \__( 'Your account’s server is busy right now.', 'atmosphere' );
+
+			case 'atmosphere_dpop':
+			case 'atmosphere_invalid_pre_apply_writes_return':
+			case 'atmosphere_invalid_pre_apply_writes_response':
+			case 'atmosphere_invalid_pre_get_record_return':
+				return \__( 'ATmosphere could not prepare the request.', 'atmosphere' );
+
+			default:
+				return $error->get_error_message();
+		}
 	}
 
 	/**

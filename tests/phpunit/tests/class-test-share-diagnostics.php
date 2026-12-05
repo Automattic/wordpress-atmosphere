@@ -15,8 +15,12 @@
 
 namespace Atmosphere\Tests;
 
+use Atmosphere\API;
 use Atmosphere\Atmosphere;
 use Atmosphere\OAuth\Client;
+use Atmosphere\OAuth\Client_Authentication;
+use Atmosphere\OAuth\DPoP;
+use Atmosphere\Publisher;
 use Atmosphere\Transformer\Post;
 use Atmosphere\WP_Admin\Post_List;
 
@@ -1122,5 +1126,212 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 			\esc_html( Atmosphere::get_publish_error( $post_id )['message'] ),
 			$html
 		);
+	}
+
+	/**
+	 * A failed share with an internal error stores plain words for the
+	 * editor instead of the CID wording.
+	 */
+	public function test_internal_share_error_is_explained_for_the_editor() {
+		$post_id = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		\wp_publish_post( $post_id );
+		\wp_clear_scheduled_hook( 'atmosphere_publish_post', array( $post_id ) );
+
+		\add_filter(
+			'atmosphere_pre_apply_writes',
+			static fn() => new \WP_Error( 'atmosphere_missing_cid', 'Root post created but PDS response lacked a CID; rolling back thread.' )
+		);
+		\do_action( 'atmosphere_publish_post', $post_id );
+
+		$error = Atmosphere::get_publish_error( $post_id );
+
+		$this->assertSame( 'atmosphere_missing_cid', $error['code'] );
+		$this->assertSame( 'Your account’s server sent an incomplete answer.', $error['message'] );
+	}
+
+	/**
+	 * The text the account's server sent stays as it is.
+	 */
+	public function test_server_share_error_keeps_its_message() {
+		$post_id = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		\wp_publish_post( $post_id );
+		\wp_clear_scheduled_hook( 'atmosphere_publish_post', array( $post_id ) );
+
+		\add_filter(
+			'atmosphere_pre_apply_writes',
+			static fn() => new \WP_Error( 'atmosphere_pds', 'InvalidRequest: Record/text is too long', array( 'status' => 400 ) )
+		);
+		\do_action( 'atmosphere_publish_post', $post_id );
+
+		$this->assertSame( 'InvalidRequest: Record/text is too long', Atmosphere::get_publish_error( $post_id )['message'] );
+	}
+
+	/**
+	 * A token refresh lock during a share reads as a login that could not
+	 * be renewed, not as the lock's own wording.
+	 */
+	public function test_refresh_error_during_a_share_is_explained() {
+		$post_id = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		\wp_publish_post( $post_id );
+		\wp_clear_scheduled_hook( 'atmosphere_publish_post', array( $post_id ) );
+
+		\add_filter(
+			'atmosphere_pre_apply_writes',
+			static fn() => new \WP_Error( 'atmosphere_refresh_locked', 'Token refresh is already in progress; another request will pick up the new token.' )
+		);
+		\do_action( 'atmosphere_publish_post', $post_id );
+
+		$error = Atmosphere::get_publish_error( $post_id );
+
+		$this->assertTrue( $error['retrying'] );
+		$this->assertSame( 'The login to your ATmosphere account could not be renewed just now.', $error['message'] );
+	}
+
+	/**
+	 * Every error the publish path creates is decided: explained for the
+	 * editor, or kept because its message is already plain, comes from the
+	 * server, or never reaches the editor. A new code fails here until it
+	 * is one or the other.
+	 */
+	public function test_every_publish_error_code_is_decided() {
+		$sources = array(
+			'class-publisher.php'                   => Publisher::class,
+			'class-api.php'                         => API::class,
+			'oauth/class-client.php'                => Client::class,
+			'oauth/class-client-authentication.php' => Client_Authentication::class,
+			'oauth/class-dpop.php'                  => DPoP::class,
+		);
+
+		$codes = array();
+		foreach ( $sources as $file => $class ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin source, not a remote URL.
+			$source = (string) \file_get_contents( \dirname( __DIR__, 3 ) . '/includes/' . $file );
+			\preg_match_all( "/new \\\\WP_Error\\(\\s*(?:'(atmosphere_[a-z_]+)'|self::([A-Z_]+))/", $source, $matches, PREG_SET_ORDER );
+
+			foreach ( $matches as $match ) {
+				$codes[] = '' !== $match[1] ? $match[1] : \constant( $class . '::' . $match[2] );
+			}
+		}
+		$codes = \array_unique( $codes );
+		$this->assertContains( 'atmosphere_missing_tid', $codes, 'The publisher was read.' );
+		$this->assertContains( 'atmosphere_rate_limited', $codes, 'Codes behind a constant were read.' );
+		$this->assertContains( 'atmosphere_refresh_locked', $codes, 'The client was read.' );
+		$this->assertContains( 'atmosphere_client_authentication', $codes, 'Client authentication was read.' );
+
+		$kept = array(
+			// Already plain words for authors.
+			'atmosphere_post_not_publishable',
+			'atmosphere_not_published',
+			'atmosphere_comment_publishing_disabled',
+			'atmosphere_did_mismatch',
+			'atmosphere_dpop_keygen_failed',
+			// The account's server's own text.
+			'atmosphere_pds',
+			// Reconnect class: get_publish_error() blanks the message and the editor asks to reconnect.
+			'atmosphere_not_connected',
+			'atmosphere_needs_reauth',
+			'atmosphere_decrypt',
+			'atmosphere_key_changed',
+			// Image upload: logged, the image is skipped, never stored for the editor.
+			'atmosphere_file',
+			'atmosphere_invalid_pre_upload_blob_return',
+			// Connect flow only, never part of a share.
+			'atmosphere_state',
+			'atmosphere_expired',
+			'atmosphere_legacy_session',
+			'atmosphere_session_malformed',
+			'atmosphere_issuer_mismatch',
+			'atmosphere_account_mismatch',
+			'atmosphere_par',
+			'atmosphere_token',
+		);
+
+		$explain = new \ReflectionMethod( Atmosphere::class, 'explain_publish_error' );
+
+		foreach ( $codes as $code ) {
+			$message = $explain->invoke( null, new \WP_Error( $code, 'technical' ) );
+
+			if ( \in_array( $code, $kept, true ) ) {
+				$this->assertSame( 'technical', $message, $code . ' should keep its message.' );
+			} else {
+				$this->assertNotSame( 'technical', $message, $code . ' is not explained.' );
+			}
+		}
+	}
+
+	/**
+	 * A failed rollback still says why sharing stopped: the original
+	 * failure follows the rollback note, explained the same way.
+	 */
+	public function test_rollback_failure_keeps_the_original_reason() {
+		$explain = new \ReflectionMethod( Atmosphere::class, 'explain_publish_error' );
+
+		$message = $explain->invoke(
+			null,
+			new \WP_Error(
+				'atmosphere_thread_rollback_failed',
+				'Thread publish failed and rollback also failed: Record/text is too long',
+				array( Publisher::ERROR_KEY_ORIGINAL => new \WP_Error( 'atmosphere_pds', 'Record/text is too long' ) )
+			)
+		);
+
+		$this->assertStringStartsWith( 'Sharing stopped partway', $message );
+		$this->assertStringContainsString( 'Delete them on Bluesky before anyone updates this post', $message );
+		$this->assertStringEndsWith( 'The reason was: Record/text is too long', $message );
+
+		$without = $explain->invoke( null, new \WP_Error( 'atmosphere_thread_rollback_failed', 'technical' ) );
+		$this->assertStringEndsWith( 'or it will be shared twice.', $without );
+
+		$long = $explain->invoke(
+			null,
+			new \WP_Error(
+				'atmosphere_thread_rollback_failed',
+				'technical',
+				array( Publisher::ERROR_KEY_ORIGINAL => new \WP_Error( 'atmosphere_pds', \str_repeat( 'x', 400 ) ) )
+			)
+		);
+		$this->assertLessThanOrEqual( 300, \mb_strlen( $long ), 'The whole text fits what record_publish_error() stores.' );
+	}
+
+	/**
+	 * The editor shows these to every author, and only an administrator
+	 * can open Site Health or reconnect, so they say who can act.
+	 */
+	public function test_admin_only_fixes_name_the_administrator() {
+		$explain = new \ReflectionMethod( Atmosphere::class, 'explain_publish_error' );
+
+		foreach ( array( 'atmosphere_client_configuration', 'atmosphere_client_authentication', 'atmosphere_client_authentication_key', 'atmosphere_missing_tid', 'atmosphere_no_refresh' ) as $code ) {
+			$this->assertStringContainsString( 'dministrator', $explain->invoke( null, new \WP_Error( $code, 'technical' ) ), $code );
+		}
+
+		// The plugin is the one signing in, so this one starts with "Your site".
+		$this->assertStringStartsWith( 'Your site could not sign in to your account’s server.', $explain->invoke( null, new \WP_Error( 'atmosphere_client_authentication', 'technical' ) ) );
+
+		// An incomplete record repeats on every update, so it says so.
+		$this->assertStringContainsString( 'Updating the post again will not help.', $explain->invoke( null, new \WP_Error( 'atmosphere_missing_tid', 'technical' ) ) );
+
+		// Without a saved renewal token nothing renews later, so it does not say "just now".
+		$this->assertStringNotContainsString( 'just now', $explain->invoke( null, new \WP_Error( 'atmosphere_no_refresh', 'technical' ) ) );
+	}
+
+	/**
+	 * A share during the refresh hold gets the advice for the failure that
+	 * caused the hold, not a "try again" that waiting won't make true.
+	 */
+	public function test_refresh_hold_explains_its_cause() {
+		$explain = new \ReflectionMethod( Atmosphere::class, 'explain_publish_error' );
+
+		$hold = static fn( $cause ) => new \WP_Error( 'atmosphere_refresh_on_hold', 'technical', array( 'cause' => $cause ) );
+
+		$this->assertSame(
+			'ATmosphere could not use its signing key. An administrator needs to disconnect and connect again to create a new one.',
+			$explain->invoke( null, $hold( 'atmosphere_client_authentication_key' ) )
+		);
+		$this->assertStringStartsWith( 'Your account’s server rejected this site’s login setup.', $explain->invoke( null, $hold( 'atmosphere_client_configuration' ) ) );
+		$this->assertStringStartsWith( 'Your site could not sign in', $explain->invoke( null, $hold( 'atmosphere_client_authentication' ) ) );
+
+		// An unknown or missing cause falls back to the general text.
+		$this->assertSame( 'The login to your ATmosphere account could not be renewed just now.', $explain->invoke( null, $hold( 'atmosphere_something_else' ) ) );
+		$this->assertSame( 'The login to your ATmosphere account could not be renewed just now.', $explain->invoke( null, new \WP_Error( 'atmosphere_refresh_on_hold', 'technical' ) ) );
 	}
 }
