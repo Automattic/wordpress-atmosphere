@@ -360,7 +360,7 @@ class Settings_Fields {
 	 * Render the connect section description.
 	 */
 	public static function render_connect_section(): void {
-		echo '<p>' . \esc_html__( 'Connect your site to the ATmosphere with your handle. This allows ATmosphere to publish to your account.', 'atmosphere' ) . '</p>';
+		echo '<p>' . \esc_html__( 'Connect your site to the ATmosphere (Bluesky, for example) with your handle. This allows your site to publish to your account.', 'atmosphere' ) . '</p>';
 	}
 
 	/**

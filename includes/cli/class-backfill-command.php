@@ -69,8 +69,9 @@ class Backfill_Command extends \WP_CLI_Command {
 	 * long runs from growing memory unboundedly.
 	 *
 	 * [--throttle=<seconds>]
-	 * : Seconds to wait between posts that actually reach the PDS. Default:
-	 * 0 (no wait). Bluesky budgets repo writes at 5,000 points per hour and
+	 * : Seconds to wait between posts that actually reach your account's
+	 * server. Default: 0 (no wait). Bluesky, for example, budgets repo
+	 * writes at 5,000 points per hour and
 	 * 35,000 per day, and one publish costs 6 (two record creates), so an
 	 * unthrottled run of a large archive exhausts the hourly budget inside
 	 * the first ~830 posts and every post after that is rejected until the
@@ -110,7 +111,7 @@ class Backfill_Command extends \WP_CLI_Command {
 	 *     # Restrict to a single post type.
 	 *     $ wp atmosphere backfill --post-type=article
 	 *
-	 *     # Backfill a large archive at a pace the Bluesky rate limit allows.
+	 *     # Backfill a large archive at a pace your account's server allows.
 	 *     $ wp atmosphere backfill --throttle=5
 	 *
 	 * @when after_wp_load
@@ -649,12 +650,12 @@ class Backfill_Command extends \WP_CLI_Command {
 		$reset = \is_array( $data ) && ! empty( $data['reset'] ) ? (int) $data['reset'] : 0;
 
 		if ( $reset <= \time() ) {
-			return \__( 'ATmosphere rate limit reached; aborting the remaining posts. Re-run the same command later and it will continue where this run stopped.', 'atmosphere' );
+			return \__( 'Your account’s server is limiting requests; aborting the remaining posts. Re-run the same command later and it will continue where this run stopped.', 'atmosphere' );
 		}
 
 		return \sprintf(
 			/* translators: %s: human-readable duration, e.g. "34 mins". */
-			\__( 'ATmosphere rate limit reached; aborting the remaining posts. The limit resets in about %s. Re-run the same command then and it will continue where this run stopped.', 'atmosphere' ),
+			\__( 'Your account’s server is limiting requests; aborting the remaining posts. The limit resets in about %s. Re-run the same command then and it will continue where this run stopped.', 'atmosphere' ),
 			\human_time_diff( \time(), $reset )
 		);
 	}

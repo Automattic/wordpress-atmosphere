@@ -697,7 +697,7 @@ class Admin {
 			$fix  = \__( 'Disconnect and connect again to create a new key.', 'atmosphere' );
 		} else {
 			$lead = \__( 'Your account’s server rejected this site’s login setup when ATmosphere tried to renew the saved login.', 'atmosphere' );
-			$fix  = \__( 'Site Health explains what was objected to.', 'atmosphere' );
+			$fix  = \__( 'Site Health shows the reason.', 'atmosphere' );
 		}
 
 		if ( ! $can_manage ) {
