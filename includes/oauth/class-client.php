@@ -3053,7 +3053,7 @@ class Client {
 			} elseif ( $current_attempts >= self::RATE_LIMIT_MAX ) {
 				return new \WP_Error(
 					'atmosphere_rate_limited',
-					\__( 'Too many OAuth attempts. Please wait a few minutes and try again.', 'atmosphere' )
+					\__( 'Too many connection attempts. Please wait a few minutes and try again.', 'atmosphere' )
 				);
 			} else {
 				$next = ( $current_attempts + 1 ) . '|' . $current_expiry;
@@ -3077,7 +3077,7 @@ class Client {
 
 		return new \WP_Error(
 			'atmosphere_rate_limited',
-			\__( 'Too many OAuth attempts. Please wait a few minutes and try again.', 'atmosphere' )
+			\__( 'Too many connection attempts. Please wait a few minutes and try again.', 'atmosphere' )
 		);
 	}
 
