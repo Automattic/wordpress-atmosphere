@@ -238,7 +238,7 @@ function makeCard( Shell ) {
 										'atmosphere-connector-card__status',
 								},
 								__(
-									'This login expires every two weeks. Disconnect and connect again once to switch to the longer-lasting Bluesky login.',
+									'This login expires every two weeks. Disconnect and connect again once to switch to the longer-lasting login.',
 									'atmosphere'
 								)
 							),
@@ -322,7 +322,7 @@ function makeCard( Shell ) {
 						Notice,
 						{ status: 'warning', isDismissible: false },
 						__(
-							'Your AT Protocol session expired. Reconnect to keep publishing.',
+							'Your ATmosphere session has expired. Reconnect to keep publishing.',
 							'atmosphere'
 						)
 					),

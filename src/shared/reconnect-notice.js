@@ -24,14 +24,14 @@ export function ReconnectAction() {
 	// screen either) must not be told to ask an administrator about it.
 	if ( ! RECONNECT_URL ) {
 		return __(
-			'Reconnect your Bluesky account to fix this.',
+			'Reconnect your ATmosphere account to fix this.',
 			'atmosphere'
 		);
 	}
 
 	return (
 		<a href={ RECONNECT_URL }>
-			{ __( 'Reconnect your Bluesky account.', 'atmosphere' ) }
+			{ __( 'Reconnect your ATmosphere account.', 'atmosphere' ) }
 		</a>
 	);
 }

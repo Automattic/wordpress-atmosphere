@@ -67,6 +67,7 @@ npm run release                 # Interactive release: bumps version, regenerate
 
 - **Custom autoloader, NOT Composer.** Runtime classes are loaded by `includes/class-autoloader.php` (PSR-4-ish with WordPress `class-{name}.php` filenames); `composer.json`'s `autoload` is empty. `composer install`/`update` only refreshes dev dependencies (PHPUnit, PHPCS, Changelogger) and cannot break the running plugin. New classes work as soon as the file is in place — no `composer dump-autoload` step.
 - **Changelog entries are end-user friendly and end with punctuation.** Users see these in the WordPress update screen. Describe what changed from their perspective — no jargon, class names, or method names.
+- **ATmosphere is the ecosystem, Bluesky is one service in it.** In user-facing text, the account, handle and connection belong to "the ATmosphere"; only Bluesky posts and reactions say Bluesky. Never "AT Protocol". See `docs/translations.md`.
 
 ## PHP Conventions
 

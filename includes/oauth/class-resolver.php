@@ -51,7 +51,7 @@ class Resolver {
 		);
 
 		if ( \is_wp_error( $response ) ) {
-			return $response;
+			return self::from_handle_host( $response );
 		}
 
 		/*
@@ -69,7 +69,7 @@ class Resolver {
 			$upstream_error = self::upstream_error( $response, \__( 'handle verification document', 'atmosphere' ) );
 
 			if ( $upstream_error ) {
-				return $upstream_error;
+				return self::from_handle_host( $upstream_error );
 			}
 		}
 
@@ -84,6 +84,24 @@ class Resolver {
 			/* translators: %s: AT Protocol handle */
 			\sprintf( \__( 'Could not resolve handle %s to a DID.', 'atmosphere' ), $handle )
 		);
+	}
+
+	/**
+	 * Mark an error as coming from the handle's own domain.
+	 *
+	 * The verification file sits on the domain the handle names, often the
+	 * person's own site, not on the server that hosts the account. The
+	 * code stays the same for existing callers; `source` lets the connect
+	 * screen point at the right place.
+	 *
+	 * @param \WP_Error $error Error from the handle's verification file.
+	 * @return \WP_Error The same error, with `source` set to `handle`.
+	 */
+	private static function from_handle_host( \WP_Error $error ): \WP_Error {
+		$data = $error->get_error_data();
+		$error->add_data( ( \is_array( $data ) ? $data : array() ) + array( 'source' => 'handle' ) );
+
+		return $error;
 	}
 
 	/**

@@ -43,6 +43,7 @@ import {
 	shareHelpText,
 	panelMessage,
 	publishErrorFollowUp,
+	updateCanFix,
 	readReplyRestriction,
 	getReplyMode,
 	getReplyAudiences,
@@ -214,7 +215,7 @@ const EditorPlugin = () => {
 		reconnectMessage = (
 			<>
 				{ __(
-					'Sharing to Bluesky failed because your site is no longer connected to Bluesky.',
+					'Sharing to Bluesky failed because your site is no longer connected to the ATmosphere.',
 					'atmosphere'
 				) }{ ' ' }
 				<a href={ RECONNECT_URL }>
@@ -224,24 +225,27 @@ const EditorPlugin = () => {
 		);
 	} else if ( CAN_MANAGE ) {
 		reconnectMessage = __(
-			'Sharing to Bluesky failed because your site is no longer connected to Bluesky. Reconnect your Bluesky account to fix this.',
+			'Sharing to Bluesky failed because your site is no longer connected to the ATmosphere. Reconnect your ATmosphere account to fix this.',
 			'atmosphere'
 		);
 	} else {
 		reconnectMessage = __(
-			'Sharing to Bluesky failed because your site is no longer connected to Bluesky. Ask an administrator to reconnect it.',
+			'Sharing to Bluesky failed because your site is no longer connected to the ATmosphere. Ask an administrator to reconnect it.',
 			'atmosphere'
 		);
 	}
-	const retryMessage = publishError?.retrying
-		? __(
-				'Sharing to Bluesky failed. Your site will retry automatically.',
-				'atmosphere'
-			)
-		: __(
-				'Sharing to Bluesky failed. Update the post to try again.',
-				'atmosphere'
-			);
+	let retryMessage = __( 'Sharing to Bluesky failed.', 'atmosphere' );
+	if ( publishError?.retrying ) {
+		retryMessage = __(
+			'Sharing to Bluesky failed. Your site will retry automatically.',
+			'atmosphere'
+		);
+	} else if ( updateCanFix( publishError ) ) {
+		retryMessage = __(
+			'Sharing to Bluesky failed. Update the post to try again.',
+			'atmosphere'
+		);
+	}
 
 	/* A share that was skipped, never ran, or did not finish leads with its
 	   own message instead of "Sharing to Bluesky failed", then says what
@@ -401,7 +405,7 @@ const EditorPlugin = () => {
 						{ CAN_MANAGE ? (
 							<>
 								{ __(
-									'This restriction is skipped until the site reconnects to Bluesky. The post still shares as usual.',
+									'This restriction is skipped until the site reconnects. The post still shares as usual.',
 									'atmosphere'
 								) }{ ' ' }
 								<a href={ SETTINGS_URL }>
@@ -413,7 +417,7 @@ const EditorPlugin = () => {
 							</>
 						) : (
 							__(
-								'This restriction is skipped until an administrator reconnects the site to Bluesky. The post still shares as usual.',
+								'This restriction is skipped until an administrator reconnects the site. The post still shares as usual.',
 								'atmosphere'
 							)
 						) }

@@ -186,7 +186,7 @@ class Test_Settings_Page_Visibility extends WP_UnitTestCase {
 			 * offer the fix itself. Only the link is dropped.
 			 */
 			$this->assertStringContainsString( 'notice-warning', $html );
-			$this->assertStringContainsString( 'Reconnect your Bluesky account to fix this.', $html );
+			$this->assertStringContainsString( 'Reconnect your ATmosphere account to fix this.', $html );
 			$this->assertStringNotContainsString( '<a href', $html );
 		}
 	}

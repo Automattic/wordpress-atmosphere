@@ -98,7 +98,7 @@ class Publisher {
 		if ( ! is_post_publishable( $post ) ) {
 			$result = new \WP_Error(
 				'atmosphere_post_not_publishable',
-				\__( 'Post is not eligible for AT Protocol publishing.', 'atmosphere' )
+				\__( 'This post cannot be shared to the ATmosphere.', 'atmosphere' )
 			);
 
 			\do_action( 'atmosphere_publish_post_result', $post, $result );
@@ -1040,7 +1040,7 @@ class Publisher {
 	 *
 	 * @var string
 	 */
-	private const ERROR_KEY_ORIGINAL = 'original_error';
+	public const ERROR_KEY_ORIGINAL = 'original_error';
 
 	/**
 	 * Error-data key carrying the failure the rollback itself hit.
@@ -1871,7 +1871,7 @@ class Publisher {
 
 			return new \WP_Error(
 				'atmosphere_not_published',
-				\__( 'Post has no AT Protocol records.', 'atmosphere' )
+				\__( 'This post has not been shared to the ATmosphere.', 'atmosphere' )
 			);
 		}
 
@@ -1944,7 +1944,7 @@ class Publisher {
 		if ( empty( $root_writes ) && empty( $comment_writes ) ) {
 			return new \WP_Error(
 				'atmosphere_not_published',
-				\__( 'Post has no AT Protocol records.', 'atmosphere' )
+				\__( 'This post has not been shared to the ATmosphere.', 'atmosphere' )
 			);
 		}
 
@@ -2564,7 +2564,7 @@ class Publisher {
 		$uri        = \get_comment_meta( $comment_id, Comment::META_URI, true );
 
 		if ( empty( $uri ) ) {
-			return new \WP_Error( 'atmosphere_not_published', \__( 'Comment has no AT Protocol record.', 'atmosphere' ) );
+			return new \WP_Error( 'atmosphere_not_published', \__( 'This comment has not been shared to the ATmosphere.', 'atmosphere' ) );
 		}
 
 		$tid = \get_comment_meta( $comment_id, Comment::META_TID, true );

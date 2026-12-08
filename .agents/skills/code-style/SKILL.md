@@ -10,6 +10,7 @@ Quick-reference for everyday work. Full reference: [`docs/php-coding-standards.m
 ## Non-Negotiables
 
 - **Text domain:** always `'atmosphere'`.
+- **User-facing strings:** "the ATmosphere" for the ecosystem and the account, "Bluesky" only for the Bluesky service, never "AT Protocol". See [Naming](../../../docs/translations.md#naming-atmosphere-bluesky-at-protocol).
 - **Tabs for indentation**, spaces inside parentheses, `array()` (not `[]`).
 - **Backslash-prefix** WordPress and PHP global functions in namespaced code: `\get_option()`, `\add_action()`, `\apply_filters()`, `\strlen()`.
 - **Use** imports for cross-namespace references — never inline `\Atmosphere\OAuth\Client`.

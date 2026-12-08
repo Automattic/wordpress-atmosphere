@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Site Health now links to guides for setting up a server cron, HTTPS and Cloudflare skip rules, and shows the error from a failed login renewal in the message itself.

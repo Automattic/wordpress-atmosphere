@@ -250,7 +250,7 @@ class Settings_Fields {
 				<th scope="row"><?php \esc_html_e( 'Handle', 'atmosphere' ); ?></th>
 				<td>
 					<strong><?php echo \esc_html( $connection['handle'] ?? '' ); ?></strong>
-					<p class="description"><?php \esc_html_e( 'Your public AT Protocol identity, similar to a username.', 'atmosphere' ); ?></p>
+					<p class="description"><?php \esc_html_e( 'Your public ATmosphere identity, similar to a username.', 'atmosphere' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -264,7 +264,7 @@ class Settings_Fields {
 				<th scope="row"><?php \esc_html_e( 'PDS', 'atmosphere' ); ?></th>
 				<td>
 					<code><?php echo \esc_html( $connection['pds_endpoint'] ?? '' ); ?></code>
-					<p class="description"><?php \esc_html_e( 'Your Personal Data Server — where your AT Protocol records are stored and served from.', 'atmosphere' ); ?></p>
+					<p class="description"><?php \esc_html_e( 'Your Personal Data Server. Your posts and data in the ATmosphere are stored there.', 'atmosphere' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -274,7 +274,7 @@ class Settings_Fields {
 						<?php \esc_html_e( 'Disconnect', 'atmosphere' ); ?>
 					</a>
 					<?php if ( is_legacy_connection() ) : ?>
-						<p class="description"><?php \esc_html_e( 'This login expires every two weeks. Disconnect and connect again once to switch to the longer-lasting Bluesky login.', 'atmosphere' ); ?></p>
+						<p class="description"><?php \esc_html_e( 'This login expires every two weeks. Disconnect and connect again once to switch to the longer-lasting login.', 'atmosphere' ); ?></p>
 					<?php endif; ?>
 				</td>
 			</tr>
@@ -299,7 +299,7 @@ class Settings_Fields {
 				echo \esc_html(
 					\sprintf(
 						/* translators: 1: current Bluesky handle (e.g. alice.bsky.social); 2: target handle = site host (e.g. example.com). */
-						\__( 'Your current Bluesky handle is %1$s. Click the button below to replace it with %2$s.', 'atmosphere' ),
+						\__( 'Your current ATmosphere handle is %1$s. Click the button below to replace it with %2$s.', 'atmosphere' ),
 						$current,
 						$target
 					)
@@ -308,7 +308,7 @@ class Settings_Fields {
 				echo \esc_html(
 					\sprintf(
 						/* translators: %s: target handle = site host (e.g. example.com). */
-						\__( 'Click the button below to set your Bluesky handle to %s.', 'atmosphere' ),
+						\__( 'Click the button below to set your ATmosphere handle to %s.', 'atmosphere' ),
 						$target
 					)
 				);
@@ -343,7 +343,7 @@ class Settings_Fields {
 				echo \esc_html(
 					\sprintf(
 						/* translators: %s: target handle = site host (e.g. example.com). */
-						\__( 'Use %s as my Bluesky handle', 'atmosphere' ),
+						\__( 'Use %s as my ATmosphere handle', 'atmosphere' ),
 						$target
 					)
 				);
@@ -351,7 +351,7 @@ class Settings_Fields {
 			</button>
 		</p>
 		<p class="description">
-			<?php \esc_html_e( 'Heads up: replacing your handle is destructive. Your previous handle will stop resolving immediately, and links to it will break. Bluesky verifies the new handle through this site automatically.', 'atmosphere' ); ?>
+			<?php \esc_html_e( 'Heads up: replacing your handle is destructive. Your previous handle will stop resolving immediately, and links to it will break. The new handle is verified through this site automatically.', 'atmosphere' ); ?>
 		</p>
 		<?php
 	}
@@ -360,7 +360,7 @@ class Settings_Fields {
 	 * Render the connect section description.
 	 */
 	public static function render_connect_section(): void {
-		echo '<p>' . \esc_html__( 'Connect your site to the AT Protocol network using your handle. This authorizes ATmosphere to publish content to your Personal Data Server (PDS).', 'atmosphere' ) . '</p>';
+		echo '<p>' . \esc_html__( 'Connect your site to the ATmosphere (Bluesky, for example) with your handle. This allows your site to publish to your account.', 'atmosphere' ) . '</p>';
 	}
 
 	/**
@@ -375,7 +375,7 @@ class Settings_Fields {
 			class="regular-text"
 			placeholder="alice.bsky.social"
 		>
-		<p class="description"><?php \esc_html_e( 'Your AT Protocol handle, e.g. alice.bsky.social or your own domain.', 'atmosphere' ); ?></p>
+		<p class="description"><?php \esc_html_e( 'Your Bluesky handle or any other ATmosphere handle, e.g. alice.bsky.social or your own domain.', 'atmosphere' ); ?></p>
 		<?php
 	}
 
@@ -383,7 +383,7 @@ class Settings_Fields {
 	 * Render the Publishing section description.
 	 */
 	public static function render_publishing_section(): void {
-		echo '<p>' . \esc_html__( 'Control how and when your WordPress content is published to the AT Protocol network.', 'atmosphere' ) . '</p>';
+		echo '<p>' . \esc_html__( 'Control how and when your WordPress content is published to the ATmosphere.', 'atmosphere' ) . '</p>';
 	}
 
 	/**
@@ -399,9 +399,9 @@ class Settings_Fields {
 				aria-describedby="atmosphere-auto-publish-description"
 				<?php \checked( \get_option( 'atmosphere_auto_publish', '1' ), '1' ); ?>
 			>
-			<?php \esc_html_e( 'Automatically publish new posts to AT Protocol', 'atmosphere' ); ?>
+			<?php \esc_html_e( 'Automatically publish new posts to the ATmosphere', 'atmosphere' ); ?>
 		</label>
-		<p class="description" id="atmosphere-auto-publish-description"><?php \esc_html_e( 'When enabled, posts are sent to your PDS as soon as they are published in WordPress.', 'atmosphere' ); ?></p>
+		<p class="description" id="atmosphere-auto-publish-description"><?php \esc_html_e( 'When enabled, posts are sent to the ATmosphere as soon as they are published in WordPress.', 'atmosphere' ); ?></p>
 		<?php
 	}
 
@@ -528,7 +528,7 @@ class Settings_Fields {
 			<?php endforeach; ?>
 		</fieldset>
 		<p class="description">
-			<?php \esc_html_e( 'Select which post types are published to AT Protocol.', 'atmosphere' ); ?>
+			<?php \esc_html_e( 'Select which post types are published to the ATmosphere.', 'atmosphere' ); ?>
 		</p>
 		<?php
 	}
@@ -766,7 +766,7 @@ class Settings_Fields {
 					</li>
 				</ul>
 				<?php if ( $is_domain_handle ) : ?>
-					<p><?php \esc_html_e( 'Because your Bluesky handle is your domain, the two are the same address with a different prefix. Drop the Bluesky part and you are on your own site.', 'atmosphere' ); ?></p>
+					<p><?php \esc_html_e( 'Because your handle is your domain, the two are the same address with a different prefix. Drop the Bluesky part and you are on your own site.', 'atmosphere' ); ?></p>
 				<?php else : ?>
 					<p><?php \esc_html_e( 'Take any Bluesky link to one of your posts, drop the profile part, and put your own domain in front.', 'atmosphere' ); ?></p>
 					<?php if ( $can_use_domain_handle ) : ?>
@@ -774,7 +774,7 @@ class Settings_Fields {
 							<?php
 							\printf(
 								/* translators: 1: the site's domain, e.g. example.com. 2: the name of the Domain handle setting, quoted. */
-								\esc_html__( 'They would line up more neatly if you used %1$s as your Bluesky handle: the two addresses would then differ only by the part in front. See %2$s above.', 'atmosphere' ),
+								\esc_html__( 'They would line up more neatly if you used %1$s as your handle: the two addresses would then differ only by the part in front. See %2$s above.', 'atmosphere' ),
 								'<code>' . \esc_html( Handle::get_target_handle() ) . '</code>',
 								'<strong>' . \esc_html__( 'Domain handle', 'atmosphere' ) . '</strong>'
 							);
