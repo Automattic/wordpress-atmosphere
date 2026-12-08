@@ -43,6 +43,7 @@ import {
 	shareHelpText,
 	panelMessage,
 	publishErrorFollowUp,
+	updateCanFix,
 	readReplyRestriction,
 	getReplyMode,
 	getReplyAudiences,
@@ -233,15 +234,18 @@ const EditorPlugin = () => {
 			'atmosphere'
 		);
 	}
-	const retryMessage = publishError?.retrying
-		? __(
-				'Sharing to Bluesky failed. Your site will retry automatically.',
-				'atmosphere'
-			)
-		: __(
-				'Sharing to Bluesky failed. Update the post to try again.',
-				'atmosphere'
-			);
+	let retryMessage = __( 'Sharing to Bluesky failed.', 'atmosphere' );
+	if ( publishError?.retrying ) {
+		retryMessage = __(
+			'Sharing to Bluesky failed. Your site will retry automatically.',
+			'atmosphere'
+		);
+	} else if ( updateCanFix( publishError ) ) {
+		retryMessage = __(
+			'Sharing to Bluesky failed. Update the post to try again.',
+			'atmosphere'
+		);
+	}
 
 	/* A share that was skipped, never ran, or did not finish leads with its
 	   own message instead of "Sharing to Bluesky failed", then says what
