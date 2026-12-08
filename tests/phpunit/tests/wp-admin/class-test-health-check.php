@@ -189,8 +189,8 @@ class Test_Health_Check extends \WP_UnitTestCase {
 		$this->assertStringContainsString( 'could not renew', $result['label'] );
 		$this->assertStringNotContainsString( 'server cron', $result['description'] );
 		$this->assertStringContainsString( '<code>http_503</code>', $result['description'] );
-		$this->assertStringContainsString( 'tries again on its own', $result['description'] );
-		$this->assertStringContainsString( 'you will need to connect again', $result['description'] );
+		$this->assertStringContainsString( 'retries automatically', $result['description'] );
+		$this->assertStringContainsString( 'you will need to reconnect', $result['description'] );
 		$this->assertStringContainsString( 'site-health.php?tab=debug', $result['actions'] );
 	}
 
@@ -213,11 +213,10 @@ class Test_Health_Check extends \WP_UnitTestCase {
 
 		$this->assertSame( 'critical', $result['status'] );
 		$this->assertStringContainsString( 'rejected', $result['label'] );
-		$this->assertStringContainsString( 'the small file this site uses to identify itself', $result['description'] );
 		$this->assertStringContainsString( '<code>client-metadata</code>', $result['description'] );
 		$this->assertStringNotContainsString( 'endpoint', $result['description'] );
-		$this->assertStringContainsString( 'it can pass even when only your account’s server is blocked', $result['description'] );
-		$this->assertStringContainsString( 'goes away after the next successful renewal', $result['description'] );
+		$this->assertStringContainsString( 'it can pass even when external servers are blocked', $result['description'] );
+		$this->assertStringContainsString( 'clears once a renewal succeeds', $result['description'] );
 		$this->assertStringNotContainsString( 'Cloudflare', $result['description'] );
 		$this->assertSame( '', $result['actions'] );
 	}
@@ -241,7 +240,7 @@ class Test_Health_Check extends \WP_UnitTestCase {
 		$result                 = Health_Check::test_connection();
 		unset( $_SERVER['HTTP_CF_RAY'] );
 
-		$this->assertStringContainsString( 'served through Cloudflare, and its bot protection is a common cause', $result['description'] );
+		$this->assertStringContainsString( 'uses Cloudflare', $result['description'] );
 		$this->assertStringContainsString( '<code>client-metadata</code>', $result['description'] );
 		$this->assertStringContainsString( 'free Cloudflare plan', $result['description'] );
 		$this->assertStringContainsString( 'developers.cloudflare.com/waf/custom-rules/skip/', $result['description'] );
