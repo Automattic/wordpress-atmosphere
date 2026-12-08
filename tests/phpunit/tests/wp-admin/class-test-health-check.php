@@ -122,6 +122,8 @@ class Test_Health_Check extends \WP_UnitTestCase {
 		$this->assertSame( 'recommended', $result['status'] );
 		$this->assertStringContainsString( 'not renewed', $result['label'] );
 		$this->assertStringContainsString( 'server cron', $result['description'] );
+		$this->assertStringContainsString( 'developer.wordpress.org/plugins/cron/hooking-wp-cron-into-the-system-task-scheduler/', $result['actions'] );
+		$this->assertStringContainsString( 'target="_blank"', $result['actions'] );
 	}
 
 	/**
@@ -160,6 +162,8 @@ class Test_Health_Check extends \WP_UnitTestCase {
 		$this->assertSame( 'critical', $result['status'] );
 		$this->assertStringContainsString( 'signing key', $result['label'] );
 		$this->assertStringContainsString( 'Disconnect and connect again', $result['description'] );
+		// The session still matches the current keys, so they did not change; the key advice would mislead.
+		$this->assertStringNotContainsString( 'ATMOSPHERE_ENCRYPTION_KEY', $result['description'] );
 		$this->assertStringContainsString( 'options-general.php?page=atmosphere', $result['actions'] );
 	}
 
@@ -184,6 +188,10 @@ class Test_Health_Check extends \WP_UnitTestCase {
 		$this->assertSame( 'recommended', $result['status'] );
 		$this->assertStringContainsString( 'could not renew', $result['label'] );
 		$this->assertStringNotContainsString( 'server cron', $result['description'] );
+		$this->assertStringContainsString( '<code>http_503</code>', $result['description'] );
+		$this->assertStringContainsString( 'retries automatically', $result['description'] );
+		$this->assertStringContainsString( 'you will need to reconnect', $result['description'] );
+		$this->assertStringContainsString( 'site-health.php?tab=debug', $result['actions'] );
 	}
 
 	/**
@@ -205,9 +213,37 @@ class Test_Health_Check extends \WP_UnitTestCase {
 
 		$this->assertSame( 'critical', $result['status'] );
 		$this->assertStringContainsString( 'rejected', $result['label'] );
-		$this->assertStringContainsString( 'whether your account’s server can reach this site', $result['description'] );
-		$this->assertStringContainsString( 'goes away after the next successful renewal', $result['description'] );
+		$this->assertStringContainsString( '<code>client-metadata</code>', $result['description'] );
+		$this->assertStringNotContainsString( 'endpoint', $result['description'] );
+		$this->assertStringContainsString( 'it can pass even when external servers are blocked', $result['description'] );
+		$this->assertStringContainsString( 'clears once a renewal succeeds', $result['description'] );
+		$this->assertStringNotContainsString( 'Cloudflare', $result['description'] );
 		$this->assertSame( '', $result['actions'] );
+	}
+
+	/**
+	 * Behind Cloudflare, a rejected renewal gets the same rule advice as the
+	 * reachability check.
+	 */
+	public function test_client_configuration_failure_behind_cloudflare_explains_the_rule() {
+		$this->seed_connection();
+		\update_option(
+			Client::REFRESH_STATUS_OPTION,
+			array(
+				'last_error'   => 'invalid_client',
+				'last_failure' => \time(),
+			),
+			false
+		);
+
+		$_SERVER['HTTP_CF_RAY'] = '8d1f2e3a4b5c6d7e-ORD';
+		$result                 = Health_Check::test_connection();
+		unset( $_SERVER['HTTP_CF_RAY'] );
+
+		$this->assertStringContainsString( 'uses Cloudflare', $result['description'] );
+		$this->assertStringContainsString( '<code>client-metadata</code>', $result['description'] );
+		$this->assertStringContainsString( 'free Cloudflare plan', $result['description'] );
+		$this->assertStringContainsString( 'developers.cloudflare.com/waf/custom-rules/skip/', $result['description'] );
 	}
 
 	/**
@@ -436,6 +472,8 @@ class Test_Health_Check extends \WP_UnitTestCase {
 		$this->assertStringContainsString( 'Cloudflare', $result['description'] );
 		$this->assertStringContainsString( '<code>client-metadata</code>', $result['description'] );
 		$this->assertStringContainsString( 'free Cloudflare plan', $result['description'] );
+		$this->assertStringContainsString( 'developers.cloudflare.com/waf/custom-rules/skip/', $result['description'] );
+		$this->assertStringContainsString( 'opens in a new tab', $result['description'] );
 	}
 
 	/**
@@ -588,7 +626,21 @@ class Test_Health_Check extends \WP_UnitTestCase {
 		$this->assertSame( 'critical', $result['status'] );
 		$this->assertStringContainsString( 'HTTPS', $result['description'] );
 		$this->assertStringNotContainsString( 'security plugin', $result['description'] );
+		$this->assertStringContainsString( 'your web host', $result['description'] );
+		$this->assertStringContainsString( \esc_url( \wp_get_update_https_url() ), $result['actions'] );
 		$this->assertFalse( $called, 'No request is made when the scheme already rules it out.' );
+	}
+
+	/**
+	 * The HTTPS link is core's, so a host that points it at its own
+	 * instructions is followed here too.
+	 */
+	public function test_client_metadata_missing_https_links_to_the_hosts_instructions() {
+		\add_filter( 'wp_update_https_url', static fn() => 'https://host.example/enable-https' );
+
+		$result = Health_Check::test_client_metadata();
+
+		$this->assertStringContainsString( 'https://host.example/enable-https', $result['actions'] );
 	}
 
 	/**
