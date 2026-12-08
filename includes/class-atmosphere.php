@@ -3324,7 +3324,7 @@ class Atmosphere {
 		switch ( $error->get_error_code() ) {
 			case 'atmosphere_missing_cid':
 			case 'atmosphere_missing_uri':
-				return \__( 'Your account’s server sent an incomplete answer.', 'atmosphere' );
+				return \__( 'Your account’s server sent an incomplete response.', 'atmosphere' );
 
 			case 'atmosphere_thread_rollback_failed':
 				$stopped  = \__( 'Sharing stopped partway, and the posts already on Bluesky could not be removed. Delete them on Bluesky before anyone updates this post, or it will be shared twice.', 'atmosphere' );
@@ -3339,7 +3339,7 @@ class Atmosphere {
 				return $original instanceof \WP_Error
 					? $stopped . ' ' . \sprintf(
 						/* translators: %s: why sharing stopped, as explained for the editor. */
-						\__( 'The reason was: %s', 'atmosphere' ),
+						\__( 'Reason: %s', 'atmosphere' ),
 						truncate_text( self::explain_publish_error( $original ), 110 )
 					)
 					: $stopped;

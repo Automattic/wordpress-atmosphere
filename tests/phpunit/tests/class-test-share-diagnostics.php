@@ -1146,7 +1146,7 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 		$error = Atmosphere::get_publish_error( $post_id );
 
 		$this->assertSame( 'atmosphere_missing_cid', $error['code'] );
-		$this->assertSame( 'Your account’s server sent an incomplete answer.', $error['message'] );
+		$this->assertSame( 'Your account’s server sent an incomplete response.', $error['message'] );
 	}
 
 	/**
@@ -1277,7 +1277,7 @@ class Test_Share_Diagnostics extends \WP_UnitTestCase {
 
 		$this->assertStringStartsWith( 'Sharing stopped partway', $message );
 		$this->assertStringContainsString( 'Delete them on Bluesky before anyone updates this post', $message );
-		$this->assertStringEndsWith( 'The reason was: Record/text is too long', $message );
+		$this->assertStringEndsWith( 'Reason: Record/text is too long', $message );
 
 		$without = $explain->invoke( null, new \WP_Error( 'atmosphere_thread_rollback_failed', 'technical' ) );
 		$this->assertStringEndsWith( 'or it will be shared twice.', $without );
