@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+When sharing a post fails because of an internal error, the editor now says what happened in plain words. The technical details go to the debug log.

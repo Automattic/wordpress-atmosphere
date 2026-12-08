@@ -65,7 +65,7 @@ export function shareHelpText( enabled, canShare, sharingEnabled = true ) {
 		// Covers a dead connection and a site that was never connected: in
 		// both, the post is queued for a share that cannot happen yet.
 		return __(
-			'Sharing is on for this post, but it will not be shared until your site is connected to Bluesky.',
+			'Sharing is on for this post, but it will not be shared until your site is connected to the ATmosphere.',
 			'atmosphere'
 		);
 	}
@@ -191,6 +191,31 @@ const SELF_EXPLAINING_ERROR_CODES = [
 	'atmosphere_share_not_run',
 	'atmosphere_share_interrupted',
 ];
+
+/**
+ * Publish errors that updating the post cannot fix.
+ *
+ * A failed rollback leaves posts on Bluesky that a new share would
+ * duplicate, and an incomplete saved record fails the same way on every
+ * update. Their message says what to do, so the editor must not ask for
+ * an update above it.
+ *
+ * @type {string[]}
+ */
+const UPDATE_CANNOT_FIX_ERROR_CODES = [
+	'atmosphere_thread_rollback_failed',
+	'atmosphere_missing_tid',
+];
+
+/**
+ * Whether updating the post can fix a publish error.
+ *
+ * @param {Object|null} publishError The `atmosphere_publish_error` REST field.
+ * @return {boolean} False for the errors an update would repeat or make worse.
+ */
+export function updateCanFix( publishError ) {
+	return ! UPDATE_CANNOT_FIX_ERROR_CODES.includes( publishError?.code );
+}
 
 /**
  * What to tell the author after a publish error that explains itself.

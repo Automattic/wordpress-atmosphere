@@ -124,7 +124,7 @@ class Connection_Controller extends \WP_REST_Controller {
 		if ( ! \current_user_can( 'manage_options' ) ) {
 			return new WP_Error(
 				'atmosphere_forbidden',
-				\__( 'You are not allowed to manage the AT Protocol connection.', 'atmosphere' ),
+				\__( 'You are not allowed to manage the ATmosphere connection.', 'atmosphere' ),
 				array( 'status' => \rest_authorization_required_code() )
 			);
 		}
@@ -157,7 +157,7 @@ class Connection_Controller extends \WP_REST_Controller {
 		if ( '' === $handle ) {
 			return new WP_Error(
 				'atmosphere_missing_handle',
-				\__( 'Enter your AT Protocol handle to connect.', 'atmosphere' ),
+				\__( 'Enter your Bluesky or ATmosphere handle to connect.', 'atmosphere' ),
 				array( 'status' => 400 )
 			);
 		}

@@ -86,7 +86,7 @@ class DPoP {
 	private static function keygen_error(): \WP_Error {
 		return new \WP_Error(
 			'atmosphere_dpop_keygen_failed',
-			\__( 'Could not create the secure key needed to connect to Bluesky. Your site\'s server is missing OpenSSL elliptic-curve (EC) support — please ask your host to enable it.', 'atmosphere' )
+			\__( 'Could not create the secure key needed to connect to the ATmosphere. Your site\'s server is missing OpenSSL elliptic-curve (EC) support — please ask your host to enable it.', 'atmosphere' )
 		);
 	}
 

@@ -158,12 +158,12 @@ class Handle {
 
 		if ( ! is_connected() ) {
 			self::add_settings_notice(
-				\__( 'Connect to Bluesky before setting your domain handle.', 'atmosphere' ),
+				\__( 'Connect your site to the ATmosphere before setting your domain handle.', 'atmosphere' ),
 				'error'
 			);
 			return new \WP_Error(
 				'atmosphere_not_connected',
-				\__( 'Not connected to Bluesky.', 'atmosphere' )
+				\__( 'Your site is not connected to the ATmosphere.', 'atmosphere' )
 			);
 		}
 
@@ -190,7 +190,7 @@ class Handle {
 			self::add_settings_notice(
 				\sprintf(
 					/* translators: 1: target handle (the site domain); 2: error message from the PDS. */
-					\__( 'Could not set %1$s as your Bluesky handle: %2$s', 'atmosphere' ),
+					\__( 'Could not set %1$s as your ATmosphere handle: %2$s', 'atmosphere' ),
 					$target,
 					$result->get_error_message()
 				),
@@ -204,7 +204,7 @@ class Handle {
 		self::add_settings_notice(
 			\sprintf(
 				/* translators: %s: the handle the site set itself to (e.g. example.com). */
-				\__( 'Your Bluesky handle is now %s.', 'atmosphere' ),
+				\__( 'Your ATmosphere handle is now %s.', 'atmosphere' ),
 				$target
 			),
 			'success'

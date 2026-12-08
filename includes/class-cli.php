@@ -42,7 +42,7 @@ class Cli {
 			'atmosphere backfill',
 			'\Atmosphere\Cli\Backfill_Command',
 			array(
-				'shortdesc' => 'Backfill existing posts to AT Protocol.',
+				'shortdesc' => 'Backfill existing posts to the ATmosphere.',
 			)
 		);
 

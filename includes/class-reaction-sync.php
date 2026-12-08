@@ -480,7 +480,7 @@ class Reaction_Sync {
 		if ( ! is_connected() ) {
 			return new \WP_Error(
 				'atmosphere_not_connected',
-				\__( 'Not connected to AT Protocol.', 'atmosphere' )
+				\__( 'Your site is not connected to the ATmosphere.', 'atmosphere' )
 			);
 		}
 

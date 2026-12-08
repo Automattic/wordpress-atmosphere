@@ -184,7 +184,7 @@ class Client_Authentication {
 		}
 
 		if ( self::session_bound_to_key() ) {
-			return new \WP_Error( 'atmosphere_client_authentication_key', \__( 'The site’s Bluesky signing key could not be read. Disconnect and connect again to create a new one.', 'atmosphere' ) );
+			return new \WP_Error( 'atmosphere_client_authentication_key', \__( 'The site’s signing key could not be read. Disconnect and connect again to create a new one.', 'atmosphere' ) );
 		}
 
 		debug_log( 'client-authentication key is unreadable and no live session uses it; generating a new one.' );

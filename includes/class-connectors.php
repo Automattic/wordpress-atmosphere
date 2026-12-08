@@ -109,7 +109,7 @@ class Connectors {
 			self::CONNECTOR_ID,
 			array(
 				'name'           => \__( 'ATmosphere', 'atmosphere' ),
-				'description'    => \__( 'Connect your account to publish to the AT Protocol network with ATmosphere.', 'atmosphere' ),
+				'description'    => \__( 'Connect your account to publish to the ATmosphere, including Bluesky and reading apps.', 'atmosphere' ),
 				'type'           => 'cloud_service',
 				'logo_url'       => ATMOSPHERE_PLUGIN_URL . 'assets/images/atmosphere.svg',
 				'plugin'         => array(
