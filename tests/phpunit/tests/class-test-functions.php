@@ -37,6 +37,8 @@ use function Atmosphere\is_comment_publishing_enabled;
 use function Atmosphere\is_bluesky_post_enabled;
 use function Atmosphere\reauth_lead_for_current_user;
 use function Atmosphere\rendered_html_contains_image;
+use function Atmosphere\image_alts_from_rendered_html;
+use function Atmosphere\first_image_alt;
 use function Atmosphere\render_publishable_content;
 
 /**
@@ -1872,5 +1874,41 @@ class Test_Functions extends \WP_UnitTestCase {
 				'access_token' => 'token',
 			)
 		);
+	}
+
+	/**
+	 * Image alts are keyed by attachment, first non-empty alt wins, and
+	 * unwanted IDs, missing alts and blank alts are skipped.
+	 *
+	 * @covers \Atmosphere\image_alts_from_rendered_html
+	 */
+	public function test_image_alts_from_rendered_html() {
+		$html = '<img class="wp-image-1" alt="   ">'
+			. '<img class="size-large wp-image-1" alt="First  real&nbsp;alt">'
+			. '<img class="wp-image-1" alt="Later alt">'
+			. '<img class="wp-image-2">'
+			. '<img class="wp-image-3" alt="Not wanted">'
+			. '<img class="wp-image-4" alt="x&lt;y and y&gt;z">';
+
+		$this->assertSame(
+			array(
+				1 => 'First real alt',
+				4 => 'x<y and y>z',
+			),
+			image_alts_from_rendered_html( $html, array( 1, 2, 4 ) )
+		);
+		$this->assertSame( array(), image_alts_from_rendered_html( '', array( 1 ) ) );
+		$this->assertSame( array(), image_alts_from_rendered_html( $html, array() ) );
+	}
+
+	/**
+	 * The first `<img>` alt in a fragment is decoded once and cleaned.
+	 *
+	 * @covers \Atmosphere\first_image_alt
+	 */
+	public function test_first_image_alt() {
+		$this->assertSame( 'Use &lt;tag&gt;', first_image_alt( '<figure><img alt=" Use &amp;lt;tag&amp;gt; "><img alt="Second"></figure>' ) );
+		$this->assertSame( '', first_image_alt( '<figure><img src="x.jpg"><img alt="Second"></figure>' ) );
+		$this->assertSame( '', first_image_alt( '<p>No image</p>' ) );
 	}
 }

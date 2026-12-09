@@ -14,6 +14,7 @@
 namespace Atmosphere\Content_Parser;
 
 use Atmosphere\Transformer\Post;
+use function Atmosphere\first_image_alt;
 use function Atmosphere\get_publishable_content;
 use function Atmosphere\publishable_content_cache_key;
 use function Atmosphere\render_publishable_content;
@@ -427,12 +428,26 @@ abstract class Parser_Base implements Content_Parser {
 	}
 
 	/**
-	 * Canonical alt text for an attachment.
+	 * Alt text for an attachment image.
 	 *
-	 * @param int $attachment_id Attachment ID.
+	 * With the image block, prefers the alt text typed on that block, which
+	 * WordPress does not copy back to the attachment. Blocks from
+	 * {@see self::get_blocks()} are rendered as a logged-out visitor sees
+	 * them, so a hidden block never reaches here, and each copy of a reused
+	 * attachment keeps its own alt. Falls back to the Media Library alt text
+	 * (`_wp_attachment_image_alt`).
+	 *
+	 * @param int   $attachment_id Attachment ID.
+	 * @param array $block         Optional. The parsed `core/image` block.
 	 * @return string
 	 */
-	final protected function image_alt_text( int $attachment_id ): string {
+	final protected function image_alt_text( int $attachment_id, array $block = array() ): string {
+		$block_alt = first_image_alt( (string) ( $block['innerHTML'] ?? '' ) );
+
+		if ( '' !== $block_alt ) {
+			return $block_alt;
+		}
+
 		$alt = \get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
 
 		return \is_string( $alt ) ? $alt : '';

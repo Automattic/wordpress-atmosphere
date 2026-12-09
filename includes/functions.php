@@ -299,24 +299,17 @@ function normalize_handle( $value ): string {
 /**
  * Decode entities, strip HTML, normalise whitespace.
  *
- * @param string $text   Raw text.
- * @param bool   $decode Optional. Whether to decode HTML entities. Pass
- *                       false for text that is already decoded, such as an
- *                       attribute read with WP_HTML_Tag_Processor, so an
- *                       entity the author typed literally stays literal.
- *                       Default true.
+ * @param string $text Raw text.
  * @return string Clean text.
  */
-function sanitize_text( string $text, bool $decode = true ): string {
+function sanitize_text( string $text ): string {
 	// Decode BEFORE stripping. WordPress stores many strings HTML-entity
 	// encoded (esc_html at save time), so an entity-encoded tag such as
 	// `&lt;script&gt;` arrives with no literal angle brackets. Stripping
 	// first would leave it untouched and the later decode would turn it
 	// into live `<script>` markup in the record. Decoding first turns it
 	// into a real tag that wp_strip_all_tags then removes.
-	if ( $decode ) {
-		$text = \html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
-	}
+	$text = \html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
 	$text = \wp_strip_all_tags( $text );
 	// `/u` matches Unicode whitespace too — without it NBSP (U+00A0),
 	// ideographic space (U+3000), and similar survive both this collapse
@@ -1541,6 +1534,96 @@ function rendered_html_contains_image( string $html, int $attachment_id ): bool 
 	$url = (string) \wp_get_attachment_url( $attachment_id );
 
 	return '' !== $url && \str_contains( $html, $url );
+}
+
+/**
+ * Clean an `alt` attribute value read with WP_HTML_Tag_Processor.
+ *
+ * The tag processor returns the attribute already decoded to plain text.
+ * Alt text goes into plain-text record fields, so a `<` in it is a
+ * character the author typed, not markup, and stripping tags would cut
+ * text such as `x<y and y>z`. The value is only trimmed and its whitespace
+ * collapsed, so an alt of only whitespace (`&nbsp;` included) is empty.
+ *
+ * @since unreleased
+ *
+ * @param mixed $alt Attribute value; null or true when absent or bare.
+ * @return string Cleaned alt text, or '' when there is none.
+ */
+function clean_alt_text( $alt ): string {
+	if ( ! \is_string( $alt ) ) {
+		return '';
+	}
+
+	// `/u` also collapses NBSP and other Unicode whitespace.
+	$collapsed = \preg_replace( '/\s+/u', ' ', $alt );
+
+	return \trim( \is_string( $collapsed ) ? $collapsed : $alt );
+}
+
+/**
+ * Alt text of the first `<img>` in an HTML fragment.
+ *
+ * @since unreleased
+ *
+ * @param string $html HTML fragment, such as one rendered image block.
+ * @return string Cleaned alt text, or '' when there is none.
+ */
+function first_image_alt( string $html ): string {
+	$processor = new \WP_HTML_Tag_Processor( $html );
+
+	return $processor->next_tag( 'img' ) ? clean_alt_text( $processor->get_attribute( 'alt' ) ) : '';
+}
+
+/**
+ * Alt text of attachment images in rendered HTML, keyed by attachment ID.
+ *
+ * Core image blocks mark the `<img>` with the `wp-image-{id}` class and keep
+ * the alt text authors type in the block sidebar on that tag, not on the
+ * attachment. Pass HTML rendered as a logged-out visitor sees it, so an
+ * image that also appears in a hidden part of the post never contributes
+ * the hidden copy's alt. The first non-empty alt per attachment wins.
+ *
+ * Alts are cleaned with {@see clean_alt_text()}; an alt that cleans to
+ * empty is skipped, so the caller falls back to the Media Library alt text.
+ *
+ * @since unreleased
+ *
+ * @param string $html Rendered post content.
+ * @param int[]  $ids  Attachment IDs to look for.
+ * @return array<int, string>
+ */
+function image_alts_from_rendered_html( string $html, array $ids ): array {
+	$alts = array();
+
+	if ( '' === $html || empty( $ids ) ) {
+		return $alts;
+	}
+
+	$wanted    = \array_flip( $ids );
+	$processor = new \WP_HTML_Tag_Processor( $html );
+
+	while ( $processor->next_tag( 'img' ) ) {
+		$alt = clean_alt_text( $processor->get_attribute( 'alt' ) );
+
+		if ( '' === $alt ) {
+			continue;
+		}
+
+		foreach ( $processor->class_list() as $class ) {
+			if ( 1 !== \preg_match( '/^wp-image-(\d+)$/', $class, $match ) ) {
+				continue;
+			}
+
+			$id = (int) $match[1];
+
+			if ( isset( $wanted[ $id ] ) && ! isset( $alts[ $id ] ) ) {
+				$alts[ $id ] = $alt;
+			}
+		}
+	}
+
+	return $alts;
 }
 
 /**

@@ -4049,6 +4049,8 @@ class Test_Post extends WP_UnitTestCase {
 			'encoded ampersand decoded once'  => array( 'AT&amp;T', '', 'AT&T' ),
 			'typed entity stays literal'      => array( 'AT&amp;amp;T', '', 'AT&amp;T' ),
 			'typed tag entity stays literal'  => array( 'Use &amp;lt;tag&amp;gt;', '', 'Use &lt;tag&gt;' ),
+			'encoded tag kept as text'        => array( 'Use &lt;tag&gt; here', '', 'Use <tag> here' ),
+			'encoded angle brackets kept'     => array( 'x&lt;y and y&gt;z', '', 'x<y and y>z' ),
 		);
 	}
 
