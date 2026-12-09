@@ -299,17 +299,24 @@ function normalize_handle( $value ): string {
 /**
  * Decode entities, strip HTML, normalise whitespace.
  *
- * @param string $text Raw text.
+ * @param string $text   Raw text.
+ * @param bool   $decode Optional. Whether to decode HTML entities. Pass
+ *                       false for text that is already decoded, such as an
+ *                       attribute read with WP_HTML_Tag_Processor, so an
+ *                       entity the author typed literally stays literal.
+ *                       Default true.
  * @return string Clean text.
  */
-function sanitize_text( string $text ): string {
+function sanitize_text( string $text, bool $decode = true ): string {
 	// Decode BEFORE stripping. WordPress stores many strings HTML-entity
 	// encoded (esc_html at save time), so an entity-encoded tag such as
 	// `&lt;script&gt;` arrives with no literal angle brackets. Stripping
 	// first would leave it untouched and the later decode would turn it
 	// into live `<script>` markup in the record. Decoding first turns it
 	// into a real tag that wp_strip_all_tags then removes.
-	$text = \html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
+	if ( $decode ) {
+		$text = \html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
+	}
 	$text = \wp_strip_all_tags( $text );
 	// `/u` matches Unicode whitespace too — without it NBSP (U+00A0),
 	// ideographic space (U+3000), and similar survive both this collapse

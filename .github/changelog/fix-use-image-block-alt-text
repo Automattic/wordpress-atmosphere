@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Alt text you add to an image block in the editor is now included when the image is shared to Bluesky, even if the image has no alt text in the Media Library.
