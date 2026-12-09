@@ -29,6 +29,13 @@ class Leaflet extends Parser_Base {
 	const TYPE = 'pub.leaflet.content';
 
 	/**
+	 * Post being parsed, so image blocks can read their alt text.
+	 *
+	 * @var \WP_Post|null
+	 */
+	private ?\WP_Post $post = null;
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function get_type(): string {
@@ -53,6 +60,8 @@ class Leaflet extends Parser_Base {
 	 * @return array|null
 	 */
 	public function parse( string $content, \WP_Post $post ): ?array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found, VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		$this->post = $post;
+
 		$blocks = $this->map_blocks( $this->get_blocks( $post ) );
 
 		if ( empty( $blocks ) ) {
@@ -222,7 +231,7 @@ class Leaflet extends Parser_Base {
 			'aspectRatio' => $aspect,
 		);
 
-		$alt = $this->image_alt_text( $attachment_id );
+		$alt = $this->image_alt_text( $attachment_id, $this->post );
 		if ( '' !== $alt ) {
 			$image['alt'] = $alt;
 		}

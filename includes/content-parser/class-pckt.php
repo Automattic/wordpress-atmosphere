@@ -29,6 +29,13 @@ class Pckt extends Parser_Base {
 	const TYPE = 'blog.pckt.content';
 
 	/**
+	 * Post being parsed, so image blocks can read their alt text.
+	 *
+	 * @var \WP_Post|null
+	 */
+	private ?\WP_Post $post = null;
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function get_type(): string {
@@ -53,6 +60,8 @@ class Pckt extends Parser_Base {
 	 * @return array|null
 	 */
 	public function parse( string $content, \WP_Post $post ): ?array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found, VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		$this->post = $post;
+
 		$items = $this->map_blocks( $this->get_blocks( $post ) );
 
 		if ( empty( $items ) ) {
@@ -230,7 +239,7 @@ class Pckt extends Parser_Base {
 			$attrs['src']  = 'blob:' . $link;
 		}
 
-		$alt = $this->image_alt_text( $attachment_id );
+		$alt = $this->image_alt_text( $attachment_id, $this->post );
 		if ( '' !== $alt ) {
 			$attrs['alt'] = $alt;
 		}

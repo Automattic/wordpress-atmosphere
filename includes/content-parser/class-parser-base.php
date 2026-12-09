@@ -15,6 +15,7 @@ namespace Atmosphere\Content_Parser;
 
 use Atmosphere\Transformer\Post;
 use function Atmosphere\get_publishable_content;
+use function Atmosphere\image_alts_from_rendered_html;
 use function Atmosphere\publishable_content_cache_key;
 use function Atmosphere\render_publishable_content;
 use function Atmosphere\rendered_html_contains_image;
@@ -55,6 +56,14 @@ abstract class Parser_Base implements Content_Parser {
 	private static array $rendered_html_cache = array();
 
 	/**
+	 * Per-request cache of image block alt text, keyed by the
+	 * publishable-content cache key (see {@see self::$block_cache}).
+	 *
+	 * @var array<string,array<int,string>>
+	 */
+	private static array $image_alts_cache = array();
+
+	/**
 	 * Clear parser caches.
 	 *
 	 * The cache assumes a post's content is stable for the life of a
@@ -67,6 +76,7 @@ abstract class Parser_Base implements Content_Parser {
 	public static function flush_block_cache(): void {
 		self::$block_cache         = array();
 		self::$rendered_html_cache = array();
+		self::$image_alts_cache    = array();
 	}
 
 	/**
@@ -427,15 +437,49 @@ abstract class Parser_Base implements Content_Parser {
 	}
 
 	/**
-	 * Canonical alt text for an attachment.
+	 * Alt text for an attachment image.
 	 *
-	 * @param int $attachment_id Attachment ID.
+	 * With a post, prefers the alt text set on the image block, which
+	 * WordPress does not copy back to the attachment. It is read from the
+	 * post as a logged-out visitor sees it (see
+	 * {@see image_alts_from_rendered_html()}). Falls back to the Media
+	 * Library alt text (`_wp_attachment_image_alt`).
+	 *
+	 * @param int           $attachment_id Attachment ID.
+	 * @param \WP_Post|null $post          Optional. Post the image appears in.
 	 * @return string
 	 */
-	final protected function image_alt_text( int $attachment_id ): string {
+	final protected function image_alt_text( int $attachment_id, ?\WP_Post $post = null ): string {
+		if ( null !== $post ) {
+			$block_alts = $this->block_image_alts( $post );
+
+			if ( isset( $block_alts[ $attachment_id ] ) ) {
+				return $block_alts[ $attachment_id ];
+			}
+		}
+
 		$alt = \get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
 
 		return \is_string( $alt ) ? $alt : '';
+	}
+
+	/**
+	 * Block alt text of the post's images, keyed by attachment ID.
+	 *
+	 * @param \WP_Post $post The WordPress post object.
+	 * @return array<int, string>
+	 */
+	private function block_image_alts( \WP_Post $post ): array {
+		$key = publishable_content_cache_key( $post );
+
+		if ( ! isset( self::$image_alts_cache[ $key ] ) ) {
+			self::$image_alts_cache[ $key ] = image_alts_from_rendered_html(
+				$this->get_rendered_html( $post ),
+				$this->collect_image_attachments( $post )
+			);
+		}
+
+		return self::$image_alts_cache[ $key ];
 	}
 
 	/**

@@ -110,6 +110,27 @@ class Test_Pckt extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * An image takes the alt text typed on its block, which WordPress does
+	 * not copy to the attachment, and falls back to the Media Library alt.
+	 *
+	 * @dataProvider data_image_alt_sources
+	 *
+	 * @param string $block_alt Alt attribute markup on the block's `<img>`.
+	 * @param string $meta_alt  Media Library alt text.
+	 * @param string $expected  Expected alt in the record.
+	 */
+	public function test_image_alt_prefers_block_alt( string $block_alt, string $meta_alt, string $expected ) {
+		$attachment_id = $this->make_image_attachment( $meta_alt );
+		$post          = self::factory()->post->create_and_get(
+			array( 'post_content' => $this->image_block( $attachment_id, $block_alt ) )
+		);
+
+		$image = $this->find_item( $this->parser->parse( $post->post_content, $post )['items'], 'blog.pckt.block.image' );
+
+		$this->assertSame( $expected, $image['attrs']['alt'] );
+	}
+
+	/**
 	 * An image maps via attrs with a blob: src and aspect ratio.
 	 */
 	public function test_image_block_attrs() {

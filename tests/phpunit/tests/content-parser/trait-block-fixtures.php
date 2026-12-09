@@ -107,15 +107,33 @@ trait Block_Fixtures {
 	}
 
 	/**
+	 * Alt text sources for an image block: block alt markup, Media Library
+	 * alt, expected alt.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string}>
+	 */
+	public function data_image_alt_sources(): array {
+		return array(
+			'block alt only'           => array( 'Alt typed in the block', '', 'Alt typed in the block' ),
+			'media library alt only'   => array( '', 'Alt from the Media Library', 'Alt from the Media Library' ),
+			'block alt wins over meta' => array( 'Alt typed in the block', 'Alt from the Media Library', 'Alt typed in the block' ),
+			'whitespace block alt'     => array( '   ', 'Alt from the Media Library', 'Alt from the Media Library' ),
+			'encoded angle brackets'   => array( 'x&lt;y and y&gt;z', '', 'x<y and y>z' ),
+		);
+	}
+
+	/**
 	 * An image block referencing the given attachment.
 	 *
-	 * @param int $attachment_id Attachment ID.
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $alt           Optional. Alt attribute markup on the block's `<img>`.
 	 * @return string
 	 */
-	protected function image_block( int $attachment_id ): string {
+	protected function image_block( int $attachment_id, string $alt = 'A photo' ): string {
 		return \sprintf(
-			'<!-- wp:image {"id":%1$d} --><figure class="wp-block-image"><img src="https://example.com/photo.jpg" alt="A photo" class="wp-image-%1$d"/></figure><!-- /wp:image -->',
-			$attachment_id
+			'<!-- wp:image {"id":%1$d} --><figure class="wp-block-image"><img src="https://example.com/photo.jpg" alt="%2$s" class="wp-image-%1$d"/></figure><!-- /wp:image -->',
+			$attachment_id,
+			$alt
 		);
 	}
 
