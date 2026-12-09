@@ -1537,6 +1537,45 @@ function rendered_html_contains_image( string $html, int $attachment_id ): bool 
 }
 
 /**
+ * Clean an `alt` attribute value read with WP_HTML_Tag_Processor.
+ *
+ * The tag processor returns the attribute already decoded to plain text.
+ * Alt text goes into plain-text record fields, so a `<` in it is a
+ * character the author typed, not markup, and stripping tags would cut
+ * text such as `x<y and y>z`. The value is only trimmed and its whitespace
+ * collapsed, so an alt of only whitespace (`&nbsp;` included) is empty.
+ *
+ * @since unreleased
+ *
+ * @param mixed $alt Attribute value; null or true when absent or bare.
+ * @return string Cleaned alt text, or '' when there is none.
+ */
+function clean_alt_text( $alt ): string {
+	if ( ! \is_string( $alt ) ) {
+		return '';
+	}
+
+	// `/u` also collapses NBSP and other Unicode whitespace.
+	$collapsed = \preg_replace( '/\s+/u', ' ', $alt );
+
+	return \trim( \is_string( $collapsed ) ? $collapsed : $alt );
+}
+
+/**
+ * Alt text of the first `<img>` in an HTML fragment.
+ *
+ * @since unreleased
+ *
+ * @param string $html HTML fragment, such as one rendered image block.
+ * @return string Cleaned alt text, or '' when there is none.
+ */
+function first_image_alt( string $html ): string {
+	$processor = new \WP_HTML_Tag_Processor( $html );
+
+	return $processor->next_tag( 'img' ) ? clean_alt_text( $processor->get_attribute( 'alt' ) ) : '';
+}
+
+/**
  * Alt text of attachment images in rendered HTML, keyed by attachment ID.
  *
  * Core image blocks mark the `<img>` with the `wp-image-{id}` class and keep
@@ -1545,12 +1584,8 @@ function rendered_html_contains_image( string $html, int $attachment_id ): bool 
  * image that also appears in a hidden part of the post never contributes
  * the hidden copy's alt. The first non-empty alt per attachment wins.
  *
- * The tag processor returns the attribute already decoded to plain text.
- * Alt text goes into plain-text record fields, so a `<` in it is a
- * character the author typed, not markup, and stripping tags would cut
- * text such as `x<y and y>z`. The value is only trimmed and its whitespace
- * collapsed. An alt of only whitespace (`&nbsp;` included) counts as
- * empty, so the caller falls back to the Media Library alt text.
+ * Alts are cleaned with {@see clean_alt_text()}; an alt that cleans to
+ * empty is skipped, so the caller falls back to the Media Library alt text.
  *
  * @since unreleased
  *
@@ -1569,15 +1604,7 @@ function image_alts_from_rendered_html( string $html, array $ids ): array {
 	$processor = new \WP_HTML_Tag_Processor( $html );
 
 	while ( $processor->next_tag( 'img' ) ) {
-		$alt = $processor->get_attribute( 'alt' );
-
-		if ( ! \is_string( $alt ) ) {
-			continue;
-		}
-
-		// `/u` also collapses NBSP and other Unicode whitespace.
-		$collapsed = \preg_replace( '/\s+/u', ' ', $alt );
-		$alt       = \trim( \is_string( $collapsed ) ? $collapsed : $alt );
+		$alt = clean_alt_text( $processor->get_attribute( 'alt' ) );
 
 		if ( '' === $alt ) {
 			continue;

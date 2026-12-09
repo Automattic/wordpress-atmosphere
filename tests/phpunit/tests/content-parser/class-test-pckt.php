@@ -131,6 +131,30 @@ class Test_Pckt extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Each copy of a reused attachment keeps its own block alt text, and a
+	 * copy without one falls back to the Media Library alt.
+	 */
+	public function test_reused_image_keeps_alt_per_block() {
+		$attachment_id = $this->make_image_attachment( 'Alt from the Media Library' );
+		$post          = self::factory()->post->create_and_get(
+			array(
+				'post_content' => $this->image_block( $attachment_id, 'First copy' )
+					. $this->image_block( $attachment_id, 'Second copy' )
+					. $this->image_block( $attachment_id, '' ),
+			)
+		);
+
+		$alts = array();
+		foreach ( $this->parser->parse( $post->post_content, $post )['items'] as $item ) {
+			if ( 'blog.pckt.block.image' === ( $item['$type'] ?? '' ) ) {
+				$alts[] = $item['attrs']['alt'] ?? null;
+			}
+		}
+
+		$this->assertSame( array( 'First copy', 'Second copy', 'Alt from the Media Library' ), $alts );
+	}
+
+	/**
 	 * An image maps via attrs with a blob: src and aspect ratio.
 	 */
 	public function test_image_block_attrs() {

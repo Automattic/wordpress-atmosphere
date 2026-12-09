@@ -151,6 +151,31 @@ class Test_Leaflet extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Each copy of a reused attachment keeps its own block alt text, and a
+	 * copy without one falls back to the Media Library alt.
+	 */
+	public function test_reused_image_keeps_alt_per_block() {
+		$attachment_id = $this->make_image_attachment( 'Alt from the Media Library' );
+		$post          = self::factory()->post->create_and_get(
+			array(
+				'post_content' => $this->image_block( $attachment_id, 'First copy' )
+					. $this->image_block( $attachment_id, 'Second copy' )
+					. $this->image_block( $attachment_id, '' ),
+			)
+		);
+
+		$blocks = $this->parser->parse( $post->post_content, $post )['pages'][0]['blocks'];
+		$alts   = array();
+		foreach ( $blocks as $wrapper ) {
+			if ( 'pub.leaflet.blocks.image' === ( $wrapper['block']['$type'] ?? '' ) ) {
+				$alts[] = $wrapper['block']['alt'] ?? null;
+			}
+		}
+
+		$this->assertSame( array( 'First copy', 'Second copy', 'Alt from the Media Library' ), $alts );
+	}
+
+	/**
 	 * An ordered list maps to the orderedList block.
 	 */
 	public function test_maps_ordered_list() {
