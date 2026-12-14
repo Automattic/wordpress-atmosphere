@@ -586,6 +586,44 @@ class Test_Post extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A skipped hashtag link does not shift the byte range of a normal link
+	 * later in the same post: both facets cover exactly their own text.
+	 *
+	 * @covers ::transform
+	 */
+	public function test_short_form_linked_hashtag_keeps_other_link_offsets() {
+		$post = self::factory()->post->create_and_get(
+			array(
+				'post_title'   => '',
+				'post_content' => 'Writing about <a rel="tag" href="https://example.org/tag/wordpress/">#WordPress</a> on <a href="https://example.com/page">my site</a> today.',
+			)
+		);
+
+		$record = ( new Post( $post ) )->transform();
+
+		$this->assertSame( 'Writing about #WordPress on my site today.', $record['text'] );
+		$this->assertCount( 2, $record['facets'] );
+
+		$slices = array();
+		foreach ( $record['facets'] as $facet ) {
+			$slices[ $facet['features'][0]['$type'] ] = \substr(
+				$record['text'],
+				$facet['index']['byteStart'],
+				$facet['index']['byteEnd'] - $facet['index']['byteStart']
+			);
+		}
+
+		$this->assertSame(
+			array(
+				'app.bsky.richtext.facet#tag'  => '#WordPress',
+				'app.bsky.richtext.facet#link' => 'my site',
+			),
+			$slices
+		);
+		$this->assertSame( 'https://example.com/page', $record['facets'][1]['features'][0]['uri'] );
+	}
+
+	/**
 	 * A linked hashtag keeps its link when its text is not exactly one tag
 	 * Bluesky accepts; dropping the link would leave it with nothing.
 	 *

@@ -2248,6 +2248,8 @@ class Post extends Base {
 				 * text reaches Facet::extract() and becomes a Bluesky tag instead
 				 * of a link. Only when the whole anchor text is one tag facet;
 				 * anything else (say `#2026`) would lose its link and gain nothing.
+				 * This is on purpose for any link labelled with a single `#word`,
+				 * whatever its target: on Bluesky a hashtag opens the tag feed.
 				 */
 				$tag_facets = Facet::extract( $anchor_text, false );
 				if (
