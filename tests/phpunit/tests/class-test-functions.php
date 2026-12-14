@@ -149,14 +149,17 @@ class Test_Functions extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Line breaks and table cell boundaries become a space, so the words on
-	 * either side (or a hashtag after them) are not glued together.
+	 * Line breaks, horizontal rules and table cell boundaries become a space,
+	 * so the words on either side (or a hashtag after them) are not glued
+	 * together.
 	 */
-	public function test_sanitize_text_separates_line_breaks_and_cells() {
+	public function test_sanitize_text_separates_line_breaks_rules_and_cells() {
 		$this->assertSame( 'Line one #tag', sanitize_text( 'Line one<br>#tag' ) );
 		$this->assertSame( 'Line one two three', sanitize_text( 'Line one<br/>two<BR class="x" />three' ) );
 		$this->assertSame( 'One #WordPress two', sanitize_text( '<table><tr><td>One</td><td>#WordPress</td><th>two</th></tr></table>' ) );
 		$this->assertSame( 'Line one', sanitize_text( "Line one<br>\n" ) );
+		$this->assertSame( 'Part one part two #tag', sanitize_text( 'Part one<hr>part two<HR class="wp-block-separator" />#tag' ) );
+		$this->assertSame( 'onetwo', sanitize_text( 'one<html>two' ), 'Only a real `<hr>` is a separator.' );
 		$this->assertSame( 'onetwo', sanitize_text( 'one<brave>two</brave>' ), 'Only a real `<br>` is a separator.' );
 	}
 
