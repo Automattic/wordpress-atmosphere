@@ -2242,24 +2242,6 @@ class Post extends Base {
 					return $matches[0];
 				}
 
-				/*
-				 * A linked hashtag (e.g. by ActivityPub's hashtag setting, which
-				 * points it at the site's tag archive) is left in place, so its
-				 * text reaches Facet::extract() and becomes a Bluesky tag instead
-				 * of a link. Only when the whole anchor text is one tag facet;
-				 * anything else (say `#2026`) would lose its link and gain nothing.
-				 * This is on purpose for any link labelled with a single `#word`,
-				 * whatever its target: on Bluesky a hashtag opens the tag feed.
-				 */
-				$tag_facets = Facet::extract( $anchor_text, false );
-				if (
-					1 === \count( $tag_facets )
-					&& 'app.bsky.richtext.facet#tag' === $tag_facets[0]['features'][0]['$type']
-					&& \strlen( $anchor_text ) === $tag_facets[0]['index']['byteEnd'] - $tag_facets[0]['index']['byteStart']
-				) {
-					return $matches[0];
-				}
-
 				$marker             = self::LINK_MARKER_PREFIX . $index . self::LINK_MARKER_SUFFIX;
 				$anchors[ $marker ] = array(
 					'text' => $anchor_text,
@@ -2335,6 +2317,12 @@ class Post extends Base {
 	 * never carries two features. The result is sorted by `byteStart`, the
 	 * order `Facet::extract()` itself guarantees.
 	 *
+	 * One exception: a link whose text is exactly a hashtag in the final
+	 * text (same byte range as a tag facet) gives way to the tag. Plugins
+	 * like ActivityPub link hashtags to the site's tag archive, and on
+	 * Bluesky a hashtag is expected to open the tag feed. A linked `#tag`
+	 * that is no tag in context, say `(#tag)`, keeps its link.
+	 *
 	 * @param array $link_facets      Inline-link facets from the anchor pass.
 	 * @param array $extracted_facets Facets from `Facet::extract()`.
 	 * @return array
@@ -2343,6 +2331,18 @@ class Post extends Base {
 		if ( empty( $link_facets ) ) {
 			return $extracted_facets;
 		}
+
+		$tag_ranges = array();
+		foreach ( $extracted_facets as $facet ) {
+			if ( 'app.bsky.richtext.facet#tag' === $facet['features'][0]['$type'] ) {
+				$tag_ranges[ $facet['index']['byteStart'] . ':' . $facet['index']['byteEnd'] ] = true;
+			}
+		}
+
+		$link_facets = \array_filter(
+			$link_facets,
+			static fn( $link ) => ! isset( $tag_ranges[ $link['index']['byteStart'] . ':' . $link['index']['byteEnd'] ] )
+		);
 
 		$kept = array();
 		foreach ( $extracted_facets as $facet ) {

@@ -595,8 +595,65 @@ class Test_Post extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A skipped hashtag link does not shift the byte range of a normal link
-	 * later in the same post: both facets cover exactly their own text.
+	 * A hashtag after a line break (Shift+Enter in a paragraph block) or in a
+	 * table cell stays a tag, linked or not: the markup becomes a space, so
+	 * the `#` still follows whitespace in the post text.
+	 *
+	 * @dataProvider data_hashtags_after_separators
+	 * @covers ::transform
+	 *
+	 * @param string $content The post content.
+	 * @param string $text    The expected post text.
+	 */
+	public function test_short_form_hashtag_after_separator_is_tag( string $content, string $text ) {
+		$post = self::factory()->post->create_and_get(
+			array(
+				'post_title'   => '',
+				'post_content' => $content,
+			)
+		);
+
+		$record = ( new Post( $post ) )->transform();
+
+		$this->assertSame( $text, $record['text'] );
+		$this->assertCount( 1, $record['facets'] );
+		$this->assertSame(
+			array(
+				'$type' => 'app.bsky.richtext.facet#tag',
+				'tag'   => 'WordPress',
+			),
+			$record['facets'][0]['features'][0]
+		);
+	}
+
+	/**
+	 * Data provider for test_short_form_hashtag_after_separator_is_tag().
+	 *
+	 * @return array<string,array{string,string}>
+	 */
+	public function data_hashtags_after_separators(): array {
+		$link = '<a rel="tag" href="https://example.org/tag/wordpress/">#WordPress</a>';
+
+		return array(
+			'line break'         => array(
+				"<!-- wp:paragraph -->\n<p>Line one<br>#WordPress here</p>\n<!-- /wp:paragraph -->",
+				'Line one #WordPress here',
+			),
+			'line break, linked' => array(
+				"<!-- wp:paragraph -->\n<p>Line one<br>$link here</p>\n<!-- /wp:paragraph -->",
+				'Line one #WordPress here',
+			),
+			'table cell'         => array(
+				"<!-- wp:table -->\n<figure class=\"wp-block-table\"><table><tbody><tr><td>One</td><td>#WordPress two</td></tr></tbody></table></figure>\n<!-- /wp:table -->",
+				'One #WordPress two',
+			),
+		);
+	}
+
+	/**
+	 * A hashtag link that gives way to its tag does not shift the byte range
+	 * of a normal link later in the same post: both facets cover exactly
+	 * their own text.
 	 *
 	 * @covers ::transform
 	 */
@@ -634,7 +691,8 @@ class Test_Post extends WP_UnitTestCase {
 
 	/**
 	 * A linked hashtag keeps its link when its text is not exactly one tag
-	 * Bluesky accepts; dropping the link would leave it with nothing.
+	 * in the final text, for example in parentheses or glued to a word;
+	 * dropping the link would leave it with nothing.
 	 *
 	 * @dataProvider data_linked_hashtags_that_stay_links
 	 * @covers ::transform
@@ -679,6 +737,18 @@ class Test_Post extends WP_UnitTestCase {
 			),
 			'hashtag inside a longer text'   => array(
 				'<a href="https://example.org/tag/wordpress/">the #WordPress tag</a>',
+				'https://example.org/tag/wordpress/',
+			),
+			'in parentheses'                 => array(
+				'(<a rel="tag" href="https://example.org/tag/wordpress/">#WordPress</a>)',
+				'https://example.org/tag/wordpress/',
+			),
+			'in quotes'                      => array(
+				'"<a rel="tag" href="https://example.org/tag/wordpress/">#WordPress</a>"',
+				'https://example.org/tag/wordpress/',
+			),
+			'glued to a word'                => array(
+				'foo<a rel="tag" href="https://example.org/tag/wordpress/">#WordPress</a>',
 				'https://example.org/tag/wordpress/',
 			),
 		);
