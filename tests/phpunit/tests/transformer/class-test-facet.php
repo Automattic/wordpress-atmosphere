@@ -89,6 +89,69 @@ class Test_Facet extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Hashtags follow the rules of Bluesky's own client: any script, digits
+	 * up front, but at least one character that is not a digit, only at the
+	 * start or after whitespace, without trailing punctuation.
+	 *
+	 * @dataProvider data_hashtags
+	 *
+	 * @param string   $text Plain text.
+	 * @param string[] $tags Expected tags, each with its `#` text in `$text`.
+	 */
+	public function test_extract_hashtags_follow_bluesky_rules( string $text, array $tags ) {
+		$found = array();
+		foreach ( Facet::extract( $text, false ) as $facet ) {
+			if ( 'app.bsky.richtext.facet#tag' !== $facet['features'][0]['$type'] ) {
+				continue;
+			}
+
+			$found[] = $facet['features'][0]['tag'];
+
+			// The byte range covers the `#` and the tag, nothing more.
+			$this->assertMatchesRegularExpression(
+				'/^[#＃]' . \preg_quote( $facet['features'][0]['tag'], '/' ) . '$/u',
+				\substr( $text, $facet['index']['byteStart'], $facet['index']['byteEnd'] - $facet['index']['byteStart'] )
+			);
+		}
+
+		$this->assertSame( $tags, $found );
+	}
+
+	/**
+	 * Data provider for test_extract_hashtags_follow_bluesky_rules().
+	 *
+	 * @return array<string,array{string,string[]}>
+	 */
+	public function data_hashtags(): array {
+		return array(
+			'ascii'                      => array( 'Hello #WordPress world', array( 'WordPress' ) ),
+			'umlauts'                    => array( 'Viele #Grüße aus Köln', array( 'Grüße' ) ),
+			'other script'               => array( 'Hallo #東京 und #Москва', array( '東京', 'Москва' ) ),
+			'leading digits'             => array( 'Day one of #100DaysOfCode', array( '100DaysOfCode' ) ),
+			'digits only'                => array( 'Happy #2026 everyone', array() ),
+			'trailing punctuation'       => array( 'I love #WordPress! And #php.', array( 'WordPress', 'php' ) ),
+			'inner punctuation'          => array( 'See #open-web today', array( 'open-web' ) ),
+			'start of text'              => array( '#first post', array( 'first' ) ),
+			'glued to a word'            => array( 'foo#bar and C#', array() ),
+			'url fragment'               => array( 'see https://example.com/page#Section', array() ),
+			'fullwidth hash'             => array( 'Hallo ＃東京', array( '東京' ) ),
+			'after a line break'         => array( "Line\n#tag", array( 'tag' ) ),
+			'64 graphemes'               => array( '#' . \str_repeat( 'a', 64 ), array( \str_repeat( 'a', 64 ) ) ),
+			'over 64 graphemes, skipped' => array( '#' . \str_repeat( 'a', 65 ), array() ),
+		);
+	}
+
+	/**
+	 * A URL with a fragment gets a link facet only, no tag on the same range.
+	 */
+	public function test_extract_url_fragment_is_link_only() {
+		$facets = Facet::extract( 'see https://example.com/page#Section', false );
+
+		$this->assertCount( 1, $facets );
+		$this->assertSame( 'app.bsky.richtext.facet#link', $facets[0]['features'][0]['$type'] );
+	}
+
+	/**
 	 * Test extracting a mention facet.
 	 */
 	public function test_extract_mentions() {

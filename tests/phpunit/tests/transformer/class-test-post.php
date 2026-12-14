@@ -538,8 +538,9 @@ class Test_Post extends WP_UnitTestCase {
 	 * @covers ::transform
 	 *
 	 * @param string $anchor The anchor markup.
+	 * @param string $tag    The expected tag.
 	 */
-	public function test_short_form_linked_hashtag_becomes_tag_facet( string $anchor ) {
+	public function test_short_form_linked_hashtag_becomes_tag_facet( string $anchor, string $tag = 'WordPress' ) {
 		$post = self::factory()->post->create_and_get(
 			array(
 				'post_title'   => '',
@@ -549,19 +550,19 @@ class Test_Post extends WP_UnitTestCase {
 
 		$record = ( new Post( $post ) )->transform();
 
-		$this->assertSame( 'Writing about #WordPress today.', $record['text'] );
+		$this->assertSame( 'Writing about #' . $tag . ' today.', $record['text'] );
 		$this->assertCount( 1, $record['facets'] );
 
 		$facet = $record['facets'][0];
 		$this->assertSame(
 			array(
 				'$type' => 'app.bsky.richtext.facet#tag',
-				'tag'   => 'WordPress',
+				'tag'   => $tag,
 			),
 			$facet['features'][0]
 		);
 		$this->assertSame(
-			'#WordPress',
+			'#' . $tag,
 			\substr( $record['text'], $facet['index']['byteStart'], $facet['index']['byteEnd'] - $facet['index']['byteStart'] )
 		);
 	}
@@ -569,7 +570,7 @@ class Test_Post extends WP_UnitTestCase {
 	/**
 	 * Data provider for test_short_form_linked_hashtag_becomes_tag_facet().
 	 *
-	 * @return array<string,array{string}>
+	 * @return array<string,array{0:string,1?:string}>
 	 */
 	public function data_linked_hashtags_that_become_tags(): array {
 		return array(
@@ -581,6 +582,14 @@ class Test_Post extends WP_UnitTestCase {
 			),
 			'inner markup around the tag'  => array(
 				'<a href="https://example.org/tag/wordpress/"><span>#WordPress</span></a>',
+			),
+			'umlauts'                      => array(
+				'<a rel="tag" href="https://example.org/tag/gruesse/">#Grüße</a>',
+				'Grüße',
+			),
+			'leading digits'               => array(
+				'<a rel="tag" href="https://example.org/tag/100daysofcode/">#100DaysOfCode</a>',
+				'100DaysOfCode',
 			),
 		);
 	}
