@@ -2242,6 +2242,22 @@ class Post extends Base {
 					return $matches[0];
 				}
 
+				/*
+				 * A linked hashtag (e.g. by ActivityPub's hashtag setting, which
+				 * points it at the site's tag archive) is left in place, so its
+				 * text reaches Facet::extract() and becomes a Bluesky tag instead
+				 * of a link. Only when the whole anchor text is one tag facet;
+				 * anything else (say `#2026`) would lose its link and gain nothing.
+				 */
+				$tag_facets = Facet::extract( $anchor_text, false );
+				if (
+					1 === \count( $tag_facets )
+					&& 'app.bsky.richtext.facet#tag' === $tag_facets[0]['features'][0]['$type']
+					&& \strlen( $anchor_text ) === $tag_facets[0]['index']['byteEnd'] - $tag_facets[0]['index']['byteStart']
+				) {
+					return $matches[0];
+				}
+
 				$marker             = self::LINK_MARKER_PREFIX . $index . self::LINK_MARKER_SUFFIX;
 				$anchors[ $marker ] = array(
 					'text' => $anchor_text,

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Linked hashtags in short posts now work as Bluesky hashtags, for example when the ActivityPub plugin links them to your site's tag pages.

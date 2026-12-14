@@ -530,6 +530,114 @@ class Test_Post extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A linked hashtag becomes a Bluesky tag facet, not a link: on Bluesky a
+	 * `#word` is expected to open the tag feed. Covers the anchor ActivityPub's
+	 * hashtag setting writes, which points at the site's tag archive.
+	 *
+	 * @dataProvider data_linked_hashtags_that_become_tags
+	 * @covers ::transform
+	 *
+	 * @param string $anchor The anchor markup.
+	 */
+	public function test_short_form_linked_hashtag_becomes_tag_facet( string $anchor ) {
+		$post = self::factory()->post->create_and_get(
+			array(
+				'post_title'   => '',
+				'post_content' => 'Writing about ' . $anchor . ' today.',
+			)
+		);
+
+		$record = ( new Post( $post ) )->transform();
+
+		$this->assertSame( 'Writing about #WordPress today.', $record['text'] );
+		$this->assertCount( 1, $record['facets'] );
+
+		$facet = $record['facets'][0];
+		$this->assertSame(
+			array(
+				'$type' => 'app.bsky.richtext.facet#tag',
+				'tag'   => 'WordPress',
+			),
+			$facet['features'][0]
+		);
+		$this->assertSame(
+			'#WordPress',
+			\substr( $record['text'], $facet['index']['byteStart'], $facet['index']['byteEnd'] - $facet['index']['byteStart'] )
+		);
+	}
+
+	/**
+	 * Data provider for test_short_form_linked_hashtag_becomes_tag_facet().
+	 *
+	 * @return array<string,array{string}>
+	 */
+	public function data_linked_hashtags_that_become_tags(): array {
+		return array(
+			'ActivityPub tag archive link' => array(
+				'<a rel="tag" class="hashtag u-tag u-category" href="https://example.org/tag/wordpress/">#WordPress</a>',
+			),
+			'link without rel=tag'         => array(
+				'<a class="hashtag" href="https://example.org/tag/wordpress/">#WordPress</a>',
+			),
+			'inner markup around the tag'  => array(
+				'<a href="https://example.org/tag/wordpress/"><span>#WordPress</span></a>',
+			),
+		);
+	}
+
+	/**
+	 * A linked hashtag keeps its link when its text is not exactly one tag
+	 * Bluesky accepts; dropping the link would leave it with nothing.
+	 *
+	 * @dataProvider data_linked_hashtags_that_stay_links
+	 * @covers ::transform
+	 *
+	 * @param string $anchor The anchor markup.
+	 * @param string $uri    The expected link target.
+	 */
+	public function test_short_form_linked_hashtag_stays_link( string $anchor, string $uri ) {
+		$post = self::factory()->post->create_and_get(
+			array(
+				'post_title'   => '',
+				'post_content' => 'Writing about ' . $anchor . ' today.',
+			)
+		);
+
+		$record = ( new Post( $post ) )->transform();
+
+		$this->assertCount( 1, $record['facets'] );
+		$this->assertSame(
+			array(
+				'$type' => 'app.bsky.richtext.facet#link',
+				'uri'   => $uri,
+			),
+			$record['facets'][0]['features'][0]
+		);
+	}
+
+	/**
+	 * Data provider for test_short_form_linked_hashtag_stays_link().
+	 *
+	 * @return array<string,array{string,string}>
+	 */
+	public function data_linked_hashtags_that_stay_links(): array {
+		return array(
+			'numeric tag, not a Bluesky tag' => array(
+				'<a rel="tag" href="https://example.org/tag/2026/">#2026</a>',
+				'https://example.org/tag/2026/',
+			),
+			'tag link without a hash'        => array(
+				'<a rel="tag" href="https://example.org/tag/wordpress/">WordPress</a>',
+				'https://example.org/tag/wordpress/',
+			),
+			'hashtag inside a longer text'   => array(
+				'<a href="https://example.org/tag/wordpress/">the #WordPress tag</a>',
+				'https://example.org/tag/wordpress/',
+			),
+		);
+	}
+
+	/**
 	 * A link whose anchor text falls past the 300-character truncation point
 	 * is dropped rather than emitting a facet with an out-of-range offset.
 	 *
