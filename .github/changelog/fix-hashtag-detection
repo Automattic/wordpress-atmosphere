@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Hashtags now follow the same rules as on Bluesky, so tags with accents, other scripts or leading digits, like #Grüße or #100DaysOfCode, work as hashtags.

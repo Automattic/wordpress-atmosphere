@@ -2262,6 +2262,12 @@ class Post extends Base {
 	 * never carries two features. The result is sorted by `byteStart`, the
 	 * order `Facet::extract()` itself guarantees.
 	 *
+	 * One exception: a link whose text is exactly a hashtag in the final
+	 * text (same byte range as a tag facet) gives way to the tag. Plugins
+	 * like ActivityPub link hashtags to the site's tag archive, and on
+	 * Bluesky a hashtag is expected to open the tag feed. A linked `#tag`
+	 * that is no tag in context, say `(#tag)`, keeps its link.
+	 *
 	 * @param array $link_facets      Inline-link facets from the anchor pass.
 	 * @param array $extracted_facets Facets from `Facet::extract()`.
 	 * @return array
@@ -2270,6 +2276,18 @@ class Post extends Base {
 		if ( empty( $link_facets ) ) {
 			return $extracted_facets;
 		}
+
+		$tag_ranges = array();
+		foreach ( $extracted_facets as $facet ) {
+			if ( 'app.bsky.richtext.facet#tag' === $facet['features'][0]['$type'] ) {
+				$tag_ranges[ $facet['index']['byteStart'] . ':' . $facet['index']['byteEnd'] ] = true;
+			}
+		}
+
+		$link_facets = \array_filter(
+			$link_facets,
+			static fn( $link ) => ! isset( $tag_ranges[ $link['index']['byteStart'] . ':' . $link['index']['byteEnd'] ] )
+		);
 
 		$kept = array();
 		foreach ( $extracted_facets as $facet ) {

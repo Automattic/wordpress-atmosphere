@@ -310,6 +310,14 @@ function sanitize_text( string $text ): string {
 	// into live `<script>` markup in the record. Decoding first turns it
 	// into a real tag that wp_strip_all_tags then removes.
 	$text = \html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
+
+	/*
+	 * A line break, a horizontal rule or a table cell boundary separates
+	 * words without any whitespace in the markup (Shift+Enter in a paragraph,
+	 * a table block), so stripping it would glue `Line one<br>#tag` into
+	 * `Line one#tag`.
+	 */
+	$text = (string) \preg_replace( '/<(?:br|hr)\b[^>]*>|<\/t[dh]\s*>/i', ' ', $text );
 	$text = \wp_strip_all_tags( $text );
 	// `/u` matches Unicode whitespace too — without it NBSP (U+00A0),
 	// ideographic space (U+3000), and similar survive both this collapse

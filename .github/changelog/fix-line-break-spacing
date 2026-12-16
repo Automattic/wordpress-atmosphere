@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Words after a line break or in a table no longer run into the word before them in Bluesky posts.
