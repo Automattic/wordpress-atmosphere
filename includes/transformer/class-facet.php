@@ -17,6 +17,7 @@ use Atmosphere\OAuth\Resolver;
 use function Atmosphere\get_connection;
 use function Atmosphere\appview_url;
 use function Atmosphere\debug_log;
+use function Atmosphere\grapheme_length;
 
 /**
  * Extracts facets from plain text.
@@ -601,26 +602,40 @@ class Facet {
 	/**
 	 * Find #hashtags and return tag facets.
 	 *
+	 * Follows the rules of Bluesky's own client (`TAG_REGEX` and
+	 * `detectFacets()` in `@atproto/api`), so a tag here is a tag in the
+	 * Bluesky composer: it starts at the beginning of the text or after
+	 * whitespace, may use any script (`#Grüße`, `#東京`) or lead with digits
+	 * (`#100DaysOfCode`), but needs one character that is not a digit or
+	 * punctuation (`#2026` is no tag). Trailing punctuation is left out, and
+	 * a tag over the Lexicon limits (64 graphemes, 640 bytes) is skipped,
+	 * not shortened.
+	 *
 	 * @param string $text Plain text.
 	 * @return array
 	 */
 	private static function hashtags( string $text ): array {
-		$facets  = array();
-		$pattern = '/#([a-zA-Z][a-zA-Z0-9_]{0,63})/u';
+		$facets = array();
+
+		// Whitespace and the zero-width characters Bluesky treats as a tag's end.
+		$end     = '\s\x{00AD}\x{2060}\x{200A}\x{200B}\x{200C}\x{200D}\x{20E2}';
+		$pattern = '/(?<!\S)[#\x{FF03}]((?!\x{FE0F})[^' . $end . ']*[^0-9\p{P}' . $end . ']+[^' . $end . ']*)/u';
 
 		if ( ! \preg_match_all( $pattern, $text, $matches, PREG_OFFSET_CAPTURE ) ) {
 			return $facets;
 		}
 
-		foreach ( $matches[0] as $i => $match ) {
-			$full  = $match[0];
-			$tag   = $matches[1][ $i ][0];
-			$start = $match[1];
+		foreach ( $matches[1] as $i => $match ) {
+			$tag = (string) \preg_replace( '/\p{P}+$/u', '', $match[0] );
+
+			if ( \strlen( $tag ) > 640 || grapheme_length( $tag ) > 64 ) {
+				continue;
+			}
 
 			$facets[] = array(
 				'index'    => array(
-					'byteStart' => $start,
-					'byteEnd'   => $start + \strlen( $full ),
+					'byteStart' => $matches[0][ $i ][1],
+					'byteEnd'   => $match[1] + \strlen( $tag ),
 				),
 				'features' => array(
 					array(

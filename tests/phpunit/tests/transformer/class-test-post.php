@@ -530,6 +530,231 @@ class Test_Post extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A linked hashtag becomes a Bluesky tag facet, not a link: on Bluesky a
+	 * `#word` is expected to open the tag feed. Covers the anchor ActivityPub's
+	 * hashtag setting writes, which points at the site's tag archive.
+	 *
+	 * @dataProvider data_linked_hashtags_that_become_tags
+	 * @covers ::transform
+	 *
+	 * @param string $anchor The anchor markup.
+	 * @param string $tag    The expected tag.
+	 */
+	public function test_short_form_linked_hashtag_becomes_tag_facet( string $anchor, string $tag = 'WordPress' ) {
+		$post = self::factory()->post->create_and_get(
+			array(
+				'post_title'   => '',
+				'post_content' => 'Writing about ' . $anchor . ' today.',
+			)
+		);
+
+		$record = ( new Post( $post ) )->transform();
+
+		$this->assertSame( 'Writing about #' . $tag . ' today.', $record['text'] );
+		$this->assertCount( 1, $record['facets'] );
+
+		$facet = $record['facets'][0];
+		$this->assertSame(
+			array(
+				'$type' => 'app.bsky.richtext.facet#tag',
+				'tag'   => $tag,
+			),
+			$facet['features'][0]
+		);
+		$this->assertSame(
+			'#' . $tag,
+			\substr( $record['text'], $facet['index']['byteStart'], $facet['index']['byteEnd'] - $facet['index']['byteStart'] )
+		);
+	}
+
+	/**
+	 * Data provider for test_short_form_linked_hashtag_becomes_tag_facet().
+	 *
+	 * @return array<string,array{0:string,1?:string}>
+	 */
+	public function data_linked_hashtags_that_become_tags(): array {
+		return array(
+			'ActivityPub tag archive link' => array(
+				'<a rel="tag" class="hashtag u-tag u-category" href="https://example.org/tag/wordpress/">#WordPress</a>',
+			),
+			'link without rel=tag'         => array(
+				'<a class="hashtag" href="https://example.org/tag/wordpress/">#WordPress</a>',
+			),
+			'inner markup around the tag'  => array(
+				'<a href="https://example.org/tag/wordpress/"><span>#WordPress</span></a>',
+			),
+			'umlauts'                      => array(
+				'<a rel="tag" href="https://example.org/tag/gruesse/">#Grüße</a>',
+				'Grüße',
+			),
+			'leading digits'               => array(
+				'<a rel="tag" href="https://example.org/tag/100daysofcode/">#100DaysOfCode</a>',
+				'100DaysOfCode',
+			),
+		);
+	}
+
+	/**
+	 * A hashtag after a line break (Shift+Enter in a paragraph block) or in a
+	 * table cell stays a tag, linked or not: the markup becomes a space, so
+	 * the `#` still follows whitespace in the post text.
+	 *
+	 * @dataProvider data_hashtags_after_separators
+	 * @covers ::transform
+	 *
+	 * @param string $content The post content.
+	 * @param string $text    The expected post text.
+	 */
+	public function test_short_form_hashtag_after_separator_is_tag( string $content, string $text ) {
+		$post = self::factory()->post->create_and_get(
+			array(
+				'post_title'   => '',
+				'post_content' => $content,
+			)
+		);
+
+		$record = ( new Post( $post ) )->transform();
+
+		$this->assertSame( $text, $record['text'] );
+		$this->assertCount( 1, $record['facets'] );
+		$this->assertSame(
+			array(
+				'$type' => 'app.bsky.richtext.facet#tag',
+				'tag'   => 'WordPress',
+			),
+			$record['facets'][0]['features'][0]
+		);
+	}
+
+	/**
+	 * Data provider for test_short_form_hashtag_after_separator_is_tag().
+	 *
+	 * @return array<string,array{string,string}>
+	 */
+	public function data_hashtags_after_separators(): array {
+		$link = '<a rel="tag" href="https://example.org/tag/wordpress/">#WordPress</a>';
+
+		return array(
+			'line break'         => array(
+				"<!-- wp:paragraph -->\n<p>Line one<br>#WordPress here</p>\n<!-- /wp:paragraph -->",
+				'Line one #WordPress here',
+			),
+			'line break, linked' => array(
+				"<!-- wp:paragraph -->\n<p>Line one<br>$link here</p>\n<!-- /wp:paragraph -->",
+				'Line one #WordPress here',
+			),
+			'table cell'         => array(
+				"<!-- wp:table -->\n<figure class=\"wp-block-table\"><table><tbody><tr><td>One</td><td>#WordPress two</td></tr></tbody></table></figure>\n<!-- /wp:table -->",
+				'One #WordPress two',
+			),
+		);
+	}
+
+	/**
+	 * A hashtag link that gives way to its tag does not shift the byte range
+	 * of a normal link later in the same post: both facets cover exactly
+	 * their own text.
+	 *
+	 * @covers ::transform
+	 */
+	public function test_short_form_linked_hashtag_keeps_other_link_offsets() {
+		$post = self::factory()->post->create_and_get(
+			array(
+				'post_title'   => '',
+				'post_content' => 'Writing about <a rel="tag" href="https://example.org/tag/wordpress/">#WordPress</a> on <a href="https://example.com/page">my site</a> today.',
+			)
+		);
+
+		$record = ( new Post( $post ) )->transform();
+
+		$this->assertSame( 'Writing about #WordPress on my site today.', $record['text'] );
+		$this->assertCount( 2, $record['facets'] );
+
+		$slices = array();
+		foreach ( $record['facets'] as $facet ) {
+			$slices[ $facet['features'][0]['$type'] ] = \substr(
+				$record['text'],
+				$facet['index']['byteStart'],
+				$facet['index']['byteEnd'] - $facet['index']['byteStart']
+			);
+		}
+
+		$this->assertSame(
+			array(
+				'app.bsky.richtext.facet#tag'  => '#WordPress',
+				'app.bsky.richtext.facet#link' => 'my site',
+			),
+			$slices
+		);
+		$this->assertSame( 'https://example.com/page', $record['facets'][1]['features'][0]['uri'] );
+	}
+
+	/**
+	 * A linked hashtag keeps its link when its text is not exactly one tag
+	 * in the final text, for example in parentheses or glued to a word;
+	 * dropping the link would leave it with nothing.
+	 *
+	 * @dataProvider data_linked_hashtags_that_stay_links
+	 * @covers ::transform
+	 *
+	 * @param string $anchor The anchor markup.
+	 * @param string $uri    The expected link target.
+	 */
+	public function test_short_form_linked_hashtag_stays_link( string $anchor, string $uri ) {
+		$post = self::factory()->post->create_and_get(
+			array(
+				'post_title'   => '',
+				'post_content' => 'Writing about ' . $anchor . ' today.',
+			)
+		);
+
+		$record = ( new Post( $post ) )->transform();
+
+		$this->assertCount( 1, $record['facets'] );
+		$this->assertSame(
+			array(
+				'$type' => 'app.bsky.richtext.facet#link',
+				'uri'   => $uri,
+			),
+			$record['facets'][0]['features'][0]
+		);
+	}
+
+	/**
+	 * Data provider for test_short_form_linked_hashtag_stays_link().
+	 *
+	 * @return array<string,array{string,string}>
+	 */
+	public function data_linked_hashtags_that_stay_links(): array {
+		return array(
+			'numeric tag, not a Bluesky tag' => array(
+				'<a rel="tag" href="https://example.org/tag/2026/">#2026</a>',
+				'https://example.org/tag/2026/',
+			),
+			'tag link without a hash'        => array(
+				'<a rel="tag" href="https://example.org/tag/wordpress/">WordPress</a>',
+				'https://example.org/tag/wordpress/',
+			),
+			'hashtag inside a longer text'   => array(
+				'<a href="https://example.org/tag/wordpress/">the #WordPress tag</a>',
+				'https://example.org/tag/wordpress/',
+			),
+			'in parentheses'                 => array(
+				'(<a rel="tag" href="https://example.org/tag/wordpress/">#WordPress</a>)',
+				'https://example.org/tag/wordpress/',
+			),
+			'in quotes'                      => array(
+				'"<a rel="tag" href="https://example.org/tag/wordpress/">#WordPress</a>"',
+				'https://example.org/tag/wordpress/',
+			),
+			'glued to a word'                => array(
+				'foo<a rel="tag" href="https://example.org/tag/wordpress/">#WordPress</a>',
+				'https://example.org/tag/wordpress/',
+			),
+		);
+	}
+
+	/**
 	 * A link whose anchor text falls past the 300-character truncation point
 	 * is dropped rather than emitting a facet with an out-of-range offset.
 	 *
