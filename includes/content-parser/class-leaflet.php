@@ -222,7 +222,7 @@ class Leaflet extends Parser_Base {
 			'aspectRatio' => $aspect,
 		);
 
-		$alt = $this->image_alt_text( $attachment_id );
+		$alt = $this->image_alt_text( $attachment_id, $block );
 		if ( '' !== $alt ) {
 			$image['alt'] = $alt;
 		}

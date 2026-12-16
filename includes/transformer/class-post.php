@@ -22,6 +22,7 @@ use function Atmosphere\get_did;
 use function Atmosphere\get_publishable_content;
 use function Atmosphere\rendered_html_contains_image;
 use function Atmosphere\grapheme_length;
+use function Atmosphere\image_alts_from_rendered_html;
 use function Atmosphere\sanitize_text;
 use function Atmosphere\truncate_graphemes;
 use function Atmosphere\truncate_text;
@@ -1173,8 +1174,16 @@ class Post extends Base {
 			return null;
 		}
 
-		$block_alts     = array();
-		$attachment_ids = $this->collect_image_attachment_ids( $block_alts );
+		$attachment_ids = $this->collect_image_attachment_ids();
+
+		/*
+		 * Block alt text comes from the same public HTML that decided which
+		 * images are kept. The featured image fallback below has no block.
+		 */
+		$block_alts = image_alts_from_rendered_html(
+			$this->render_post_content_html( $this->object ),
+			$attachment_ids
+		);
 
 		if ( empty( $attachment_ids ) ) {
 			$thumb_id = \get_post_thumbnail_id( $this->object );
@@ -1256,12 +1265,9 @@ class Post extends Base {
 	 * column → group → image is six) while keeping the worst-case stack
 	 * use bounded against an adversarial `post_content`.
 	 *
-	 * @param array<int, string> $block_alts Optional. Receives the first non-empty
-	 *                                       `alt` of each publicly rendered
-	 *                                       image, keyed by attachment ID.
 	 * @return int[]
 	 */
-	private function collect_image_attachment_ids( array &$block_alts = array() ): array {
+	private function collect_image_attachment_ids(): array {
 		$content = get_publishable_content( $this->object );
 
 		if ( '' === $content || ! \has_blocks( $content ) ) {
@@ -1316,68 +1322,7 @@ class Post extends Base {
 			static fn( int $id ) => rendered_html_contains_image( $html, $id )
 		);
 
-		/*
-		 * Read block alt text from the same public HTML, so an image that
-		 * also appears in a hidden part of the post never contributes the
-		 * hidden copy's alt.
-		 */
-		$block_alts = self::alt_text_from_rendered_html( $html, $ids );
-
 		return \array_values( $ids );
-	}
-
-	/**
-	 * Map attachment IDs to the first non-empty, cleaned `alt` on their
-	 * `<img>` in the rendered HTML. Core image blocks mark the tag with the
-	 * `wp-image-{id}` class.
-	 *
-	 * @param string $html Rendered public post content.
-	 * @param int[]  $ids  Attachment IDs to look for.
-	 * @return array<int, string>
-	 */
-	private static function alt_text_from_rendered_html( string $html, array $ids ): array {
-		$alts = array();
-
-		if ( '' === $html || empty( $ids ) ) {
-			return $alts;
-		}
-
-		$wanted    = \array_flip( $ids );
-		$processor = new \WP_HTML_Tag_Processor( $html );
-
-		while ( $processor->next_tag( 'img' ) ) {
-			$alt = $processor->get_attribute( 'alt' );
-
-			if ( ! \is_string( $alt ) ) {
-				continue;
-			}
-
-			/*
-			 * get_attribute() has already decoded entities. Clean without
-			 * decoding again, so an entity the author typed stays literal,
-			 * and so an alt of only whitespace (`&nbsp;` included) counts
-			 * as empty and falls back to the attachment meta.
-			 */
-			$alt = sanitize_text( $alt, false );
-
-			if ( '' === $alt ) {
-				continue;
-			}
-
-			foreach ( $processor->class_list() as $class ) {
-				if ( 1 !== \preg_match( '/^wp-image-(\d+)$/', $class, $match ) ) {
-					continue;
-				}
-
-				$id = (int) $match[1];
-
-				if ( isset( $wanted[ $id ] ) && ! isset( $alts[ $id ] ) ) {
-					$alts[ $id ] = $alt;
-				}
-			}
-		}
-
-		return $alts;
 	}
 
 	/**
@@ -1393,7 +1338,7 @@ class Post extends Base {
 	 * @param int    $attachment_id Attachment ID.
 	 * @param string $block_alt     Optional. Cleaned alt text from the image
 	 *                              block, as returned by
-	 *                              alt_text_from_rendered_html().
+	 *                              image_alts_from_rendered_html().
 	 * @return string
 	 */
 	private function image_alt_text( int $attachment_id, string $block_alt = '' ): string {
