@@ -5049,6 +5049,144 @@ class Test_Post extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Build a `core/image` block marked as decorative.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return string
+	 */
+	private static function decorative_image_block_markup( int $attachment_id ): string {
+		return '<!-- wp:image {"id":' . $attachment_id . ',"isDecorative":true} -->'
+			. '<figure class="wp-block-image"><img src="https://example.com/' . $attachment_id . '.jpg" alt="" class="wp-image-' . $attachment_id . '" role="none"/></figure>'
+			. '<!-- /wp:image -->';
+	}
+
+	/**
+	 * A decorative in-body image is not attached; the regular image next
+	 * to it is.
+	 *
+	 * @covers ::transform
+	 */
+	public function test_short_form_skips_decorative_inbody_image() {
+		$decorative_id = $this->create_alt_test_attachment( 'bafyornament' );
+		$regular_id    = $this->create_alt_test_attachment( 'bafyregular' );
+		\update_post_meta( $decorative_id, '_wp_attachment_image_alt', 'Media Library alt' );
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Aside with an ornament and a photo',
+				'post_content' => '<!-- wp:paragraph --><p>Just an aside.</p><!-- /wp:paragraph -->'
+					. "\n\n" . self::decorative_image_block_markup( $decorative_id )
+					. "\n\n" . self::image_block_markup( $regular_id, 'A photo' ),
+			)
+		);
+		\set_post_format( $post_id, 'aside' );
+
+		$record = ( new Post( \get_post( $post_id ) ) )->transform();
+
+		$this->assertSame( 'app.bsky.embed.images', $record['embed']['$type'] );
+		$this->assertCount( 1, $record['embed']['images'] );
+		$this->assertSame( 'bafyregular', $record['embed']['images'][0]['image']['cid'] );
+		$this->assertSame( 'A photo', $record['embed']['images'][0]['alt'] );
+	}
+
+	/**
+	 * An attachment used once decoratively and once as a regular image is
+	 * attached once, with the alt text of the regular copy.
+	 *
+	 * @covers ::transform
+	 */
+	public function test_short_form_keeps_regular_copy_of_decorative_image() {
+		$attachment_id = $this->create_alt_test_attachment( 'bafyornament' );
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Aside with the same image twice',
+				'post_content' => self::decorative_image_block_markup( $attachment_id )
+					. "\n\n" . self::image_block_markup( $attachment_id, 'Described copy' ),
+			)
+		);
+		\set_post_format( $post_id, 'aside' );
+
+		$record = ( new Post( \get_post( $post_id ) ) )->transform();
+
+		$this->assertCount( 1, $record['embed']['images'] );
+		$this->assertSame( 'bafyornament', $record['embed']['images'][0]['image']['cid'] );
+		$this->assertSame( 'Described copy', $record['embed']['images'][0]['alt'] );
+	}
+
+	/**
+	 * A short-form post whose only in-body image is decorative has no
+	 * images embed, and the Media Library alt text is not published.
+	 *
+	 * @covers ::transform
+	 */
+	public function test_short_form_with_only_decorative_image_has_no_embed() {
+		$attachment_id = $this->create_alt_test_attachment( 'bafyornament' );
+		\update_post_meta( $attachment_id, '_wp_attachment_image_alt', 'Media Library alt' );
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Aside with an ornament',
+				'post_content' => '<!-- wp:paragraph --><p>Just an aside.</p><!-- /wp:paragraph -->'
+					. "\n\n" . self::decorative_image_block_markup( $attachment_id ),
+			)
+		);
+		\set_post_format( $post_id, 'aside' );
+
+		$record = ( new Post( \get_post( $post_id ) ) )->transform();
+
+		$this->assertArrayNotHasKey( 'embed', $record );
+		$this->assertStringContainsString( 'Just an aside.', $record['text'] );
+	}
+
+	/**
+	 * When the only in-body image is decorative, the featured image is
+	 * used, like for a post without in-body images.
+	 *
+	 * @covers ::transform
+	 */
+	public function test_short_form_with_only_decorative_image_uses_featured_image() {
+		$decorative_id = $this->create_alt_test_attachment( 'bafyornament' );
+		$featured_id   = $this->create_alt_test_attachment( 'bafyfeatured' );
+		\update_post_meta( $featured_id, '_wp_attachment_image_alt', 'Featured alt' );
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Aside with an ornament and a featured image',
+				'post_content' => '<!-- wp:paragraph --><p>Just an aside.</p><!-- /wp:paragraph -->'
+					. "\n\n" . self::decorative_image_block_markup( $decorative_id ),
+			)
+		);
+		\set_post_format( $post_id, 'aside' );
+		\set_post_thumbnail( $post_id, $featured_id );
+
+		$record = ( new Post( \get_post( $post_id ) ) )->transform();
+
+		$this->assertCount( 1, $record['embed']['images'] );
+		$this->assertSame( 'bafyfeatured', $record['embed']['images'][0]['image']['cid'] );
+		$this->assertSame( 'Featured alt', $record['embed']['images'][0]['alt'] );
+	}
+
+	/**
+	 * An overflowing post whose only in-body image is decorative has no
+	 * image gallery to keep, so it is not short-form.
+	 *
+	 * @covers ::is_short_form_post
+	 */
+	public function test_overflowing_post_with_only_decorative_image_is_not_short_form() {
+		$attachment_id = $this->create_alt_test_attachment( 'bafyornament' );
+
+		$post = self::factory()->post->create_and_get(
+			array(
+				'post_title'   => '',
+				'post_content' => \str_repeat( 'word ', 100 ) . self::decorative_image_block_markup( $attachment_id ),
+			)
+		);
+
+		$this->assertFalse( ( new Post( $post ) )->is_short_form_post() );
+	}
+
+	/**
 	 * A titled post with no format and the default composition projects as
 	 * a single link-card record.
 	 *
