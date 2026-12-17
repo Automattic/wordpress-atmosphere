@@ -1586,7 +1586,7 @@ function is_decorative_image( array $block ): bool {
 		return false;
 	}
 
-	// `role` is a list of tokens; the first one a browser knows applies.
+	// `role` is a list of tokens; only the first one is read.
 	$role = \strtolower( (string) \strtok( \trim( $role ), " \t\n\r\f" ) );
 
 	return 'none' === $role || 'presentation' === $role;

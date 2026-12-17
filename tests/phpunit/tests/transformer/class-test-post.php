@@ -5061,6 +5061,60 @@ class Test_Post extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A decorative in-body image is not attached; the regular image next
+	 * to it is.
+	 *
+	 * @covers ::transform
+	 */
+	public function test_short_form_skips_decorative_inbody_image() {
+		$decorative_id = $this->create_alt_test_attachment( 'bafyornament' );
+		$regular_id    = $this->create_alt_test_attachment( 'bafyregular' );
+		\update_post_meta( $decorative_id, '_wp_attachment_image_alt', 'Media Library alt' );
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Aside with an ornament and a photo',
+				'post_content' => '<!-- wp:paragraph --><p>Just an aside.</p><!-- /wp:paragraph -->'
+					. "\n\n" . self::decorative_image_block_markup( $decorative_id )
+					. "\n\n" . self::image_block_markup( $regular_id, 'A photo' ),
+			)
+		);
+		\set_post_format( $post_id, 'aside' );
+
+		$record = ( new Post( \get_post( $post_id ) ) )->transform();
+
+		$this->assertSame( 'app.bsky.embed.images', $record['embed']['$type'] );
+		$this->assertCount( 1, $record['embed']['images'] );
+		$this->assertSame( 'bafyregular', $record['embed']['images'][0]['image']['cid'] );
+		$this->assertSame( 'A photo', $record['embed']['images'][0]['alt'] );
+	}
+
+	/**
+	 * An attachment used once decoratively and once as a regular image is
+	 * attached once, with the alt text of the regular copy.
+	 *
+	 * @covers ::transform
+	 */
+	public function test_short_form_keeps_regular_copy_of_decorative_image() {
+		$attachment_id = $this->create_alt_test_attachment( 'bafyornament' );
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Aside with the same image twice',
+				'post_content' => self::decorative_image_block_markup( $attachment_id )
+					. "\n\n" . self::image_block_markup( $attachment_id, 'Described copy' ),
+			)
+		);
+		\set_post_format( $post_id, 'aside' );
+
+		$record = ( new Post( \get_post( $post_id ) ) )->transform();
+
+		$this->assertCount( 1, $record['embed']['images'] );
+		$this->assertSame( 'bafyornament', $record['embed']['images'][0]['image']['cid'] );
+		$this->assertSame( 'Described copy', $record['embed']['images'][0]['alt'] );
+	}
+
+	/**
 	 * A short-form post whose only in-body image is decorative has no
 	 * images embed, and the Media Library alt text is not published.
 	 *

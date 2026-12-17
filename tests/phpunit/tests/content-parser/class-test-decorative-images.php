@@ -1,11 +1,10 @@
 <?php
 /**
- * Tests that images marked as decorative are handled by every image path.
+ * Tests that images marked as decorative are handled by every content parser.
  *
  * @package Atmosphere
  * @group atmosphere
  * @group content-parser
- * @group transformer
  */
 
 namespace Atmosphere\Tests\Content_Parser;
@@ -18,10 +17,11 @@ use Atmosphere\Content_Parser\Leaflet;
 use Atmosphere\Content_Parser\Markpub;
 use Atmosphere\Content_Parser\Parser_Base;
 use Atmosphere\Content_Parser\Pckt;
-use Atmosphere\Transformer\Post;
 
 /**
- * Decorative image tests across the content parsers and the Bluesky embed.
+ * Decorative image tests across the content parsers.
+ *
+ * The Bluesky images embed is covered in the post transformer tests.
  */
 class Test_Decorative_Images extends \WP_UnitTestCase {
 
@@ -98,7 +98,6 @@ class Test_Decorative_Images extends \WP_UnitTestCase {
 			array(
 				'$type'    => 'blob',
 				'ref'      => array( '$link' => 'bafyornament' ),
-				'cid'      => 'bafyornament',
 				'mimeType' => 'image/jpeg',
 				'size'     => 4096,
 			)
@@ -188,57 +187,7 @@ class Test_Decorative_Images extends \WP_UnitTestCase {
 		);
 
 		$collect = new \ReflectionMethod( Parser_Base::class, 'collect_image_attachments' );
-		$collect->setAccessible( true );
 
 		$this->assertSame( array( $regular_id ), $collect->invoke( new Leaflet(), $post ) );
-	}
-
-	/**
-	 * The Bluesky images embed leaves a decorative image out and keeps
-	 * the regular one.
-	 */
-	public function test_bluesky_images_embed_drops_decorative_image() {
-		$decorative_id = $this->make_decorative_attachment();
-		$regular_id    = $this->make_image_attachment( 'A photo' );
-		$post_id       = self::factory()->post->create(
-			array(
-				'post_title'   => 'Aside with an ornament',
-				'post_content' => '<!-- wp:paragraph --><p>Visible text.</p><!-- /wp:paragraph -->'
-					. "\n" . $this->decorative_image_block( $decorative_id )
-					. "\n" . $this->image_block( $regular_id ),
-			)
-		);
-		\set_post_format( $post_id, 'aside' );
-
-		$record = ( new Post( \get_post( $post_id ) ) )->transform();
-
-		$this->assertSame( 'app.bsky.embed.images', $record['embed']['$type'] );
-		$this->assertCount( 1, $record['embed']['images'] );
-		$this->assertSame( 'bafyfakecid', $record['embed']['images'][0]['image']['ref']['$link'] );
-		$this->assertSame( 'A photo', $record['embed']['images'][0]['alt'] );
-	}
-
-	/**
-	 * An attachment used once decoratively and once as a regular image is
-	 * attached once, with the alt text of the regular copy.
-	 */
-	public function test_bluesky_images_embed_keeps_regular_copy_of_decorative_image() {
-		$attachment_id = $this->make_decorative_attachment();
-		$post_id       = self::factory()->post->create(
-			array(
-				'post_title'   => 'Aside with the same image twice',
-				'post_content' => $this->decorative_image_block( $attachment_id )
-					. "\n" . \sprintf(
-						'<!-- wp:image {"id":%1$d} --><figure class="wp-block-image"><img src="https://example.com/ornament.jpg" alt="Described copy" class="wp-image-%1$d"/></figure><!-- /wp:image -->',
-						$attachment_id
-					),
-			)
-		);
-		\set_post_format( $post_id, 'aside' );
-
-		$record = ( new Post( \get_post( $post_id ) ) )->transform();
-
-		$this->assertCount( 1, $record['embed']['images'] );
-		$this->assertSame( 'Described copy', $record['embed']['images'][0]['alt'] );
 	}
 }
