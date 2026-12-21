@@ -263,7 +263,52 @@ class Client {
 	 * @return string
 	 */
 	public static function scopes(): string {
-		return \implode( ' ', self::SCOPES );
+		/**
+		 * Filters the extra OAuth scopes requested with the connection.
+		 *
+		 * Lets a plugin that builds on the connection ask for permissions
+		 * of its own, for example `repo:com.example.record` to write a
+		 * custom collection. The returned scopes are added to the ones
+		 * ATmosphere needs, which are always requested. Entries that are
+		 * not a scope token are dropped.
+		 *
+		 * The list feeds the authorization request and the client metadata
+		 * document alike, and the document is fetched without a logged-in
+		 * user. Return the same list on every request, or the two differ.
+		 * A connection made before a scope was added does not hold it:
+		 * read the granted scopes with
+		 * {@see \Atmosphere\connection_scopes()} and ask for a reconnect.
+		 *
+		 * @since unreleased
+		 *
+		 * @param string[] $scopes Extra scope tokens. Default empty.
+		 */
+		$extra = \apply_filters( 'atmosphere_oauth_scopes', array() );
+
+		$scopes = self::SCOPES;
+		$valid  = \is_array( $extra );
+
+		foreach ( $valid ? $extra : array() as $scope ) {
+			// A scope token is printable ASCII without space, `"` or `\` (RFC 6749, section 3.3).
+			if ( ! \is_string( $scope ) || 1 !== \preg_match( '/\A[\x21\x23-\x5B\x5D-\x7E]+\z/', $scope ) ) {
+				$valid = false;
+				continue;
+			}
+
+			if ( ! \in_array( $scope, $scopes, true ) ) {
+				$scopes[] = $scope;
+			}
+		}
+
+		if ( ! $valid ) {
+			\_doing_it_wrong(
+				__METHOD__,
+				\esc_html__( 'atmosphere_oauth_scopes must return a list of OAuth scope tokens; other values are ignored.', 'atmosphere' ),
+				'unreleased'
+			);
+		}
+
+		return \implode( ' ', $scopes );
 	}
 
 	/**

@@ -39,6 +39,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 		\delete_option( 'atmosphere_identity' );
 		\delete_option( Client_Authentication::KEY_OPTION );
 		\remove_all_filters( 'pre_http_request' );
+		\remove_all_filters( 'atmosphere_oauth_scopes' );
 		\remove_all_actions( 'atmosphere_connected' );
 		\remove_all_actions( 'atmosphere_disconnected' );
 
@@ -315,6 +316,72 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 		$this->assertSame( 'https://auth.example.com', $claims['aud'], 'PAR assertion audience must be the issuer, not the PAR endpoint.' );
 		$this->assertSame( Client::client_id(), $claims['iss'] );
 		$this->assertSame( Client::client_id(), $claims['sub'] );
+	}
+
+	/**
+	 * The PAR request asks for the scopes a plugin added.
+	 */
+	public function test_authorize_par_request_carries_the_extra_scopes() {
+		\add_filter( 'atmosphere_oauth_scopes', static fn() => array( 'repo:com.example.record' ) );
+
+		$captured_args = null;
+
+		$this->mock_resolution_and_par( $captured_args );
+
+		$this->assertIsString( Client::authorize( 'alice.atmosphere-test.io' ) );
+
+		$scope = (string) ( $captured_args['body']['scope'] ?? '' );
+
+		$this->assertSame( Client::scopes(), $scope );
+		$this->assertContains( 'repo:com.example.record', \explode( ' ', $scope ) );
+	}
+
+	/**
+	 * Without a PAR endpoint, the authorization URL asks for the scopes a
+	 * plugin added.
+	 */
+	public function test_authorize_url_carries_the_extra_scopes() {
+		\add_filter( 'atmosphere_oauth_scopes', static fn() => array( 'repo:com.example.record' ) );
+
+		$this->stub_response( '/.well-known/atproto-did', 200, 'did:plc:test' );
+		$this->stub_response(
+			'plc.directory/did:plc:test',
+			200,
+			array(
+				'id'      => 'did:plc:test',
+				'service' => array(
+					array(
+						'id'              => '#atproto_pds',
+						'type'            => 'AtprotoPersonalDataServer',
+						'serviceEndpoint' => 'https://pds.example.com',
+					),
+				),
+			)
+		);
+		$this->stub_response(
+			'oauth-protected-resource',
+			200,
+			array( 'authorization_servers' => array( 'https://auth.example.com' ) )
+		);
+		$this->stub_response(
+			'oauth-authorization-server',
+			200,
+			array(
+				'issuer'                 => 'https://auth.example.com',
+				'token_endpoint'         => 'https://auth.example.com/oauth/token',
+				'authorization_endpoint' => 'https://auth.example.com/oauth/authorize',
+			)
+		);
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertNotWPError( $result );
+
+		$query = array();
+		\parse_str( (string) \wp_parse_url( $result, \PHP_URL_QUERY ), $query );
+
+		$this->assertSame( Client::scopes(), $query['scope'] );
+		$this->assertContains( 'repo:com.example.record', \explode( ' ', $query['scope'] ) );
 	}
 
 	/**
