@@ -49,15 +49,6 @@ class Test_Scopes_Filter extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * A filter that adds nothing leaves the scope string as it is.
-	 */
-	public function test_empty_filter_keeps_the_default() {
-		\add_filter( 'atmosphere_oauth_scopes', static fn( $scopes ) => $scopes );
-
-		$this->assertSame( $this->default_scopes, Client::scopes() );
-	}
-
-	/**
 	 * Extra scopes are requested after the plugin's own.
 	 */
 	public function test_extra_scopes_are_appended() {

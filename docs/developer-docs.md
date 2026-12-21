@@ -573,7 +573,7 @@ add_filter(
 
 The filter receives an empty list and returns the scopes to add. They are appended to the scopes ATmosphere needs, which are always requested, and entries that are not a scope token are dropped. The same list goes into the authorization request and into both client-metadata documents, so do not add scopes through `atmosphere_client_metadata`. The documents are fetched without a logged-in user and cached for a few minutes, so return the same list on every request, whoever is asking, and allow for that delay before connecting with a new scope. A return that is not a list of scope tokens triggers `_doing_it_wrong()`.
 
-A connection only holds the scopes that were requested when it was made. After adding a scope, check `Atmosphere\connection_scopes()` for it and ask the user to reconnect when it is missing. The function returns `null` when the granted scopes are unknown.
+A connection only holds the scopes that were requested when it was made. After adding a scope, check `Atmosphere\connection_scopes()` for it and ask the user to reconnect when it is missing. The function returns `null` when the granted scopes are unknown. It holds the scopes as the account's server wrote them, and a server may write a scope with parameters in another form than the request, so check what it returns for your scope.
 
 ## Templates and Admin UI
 
