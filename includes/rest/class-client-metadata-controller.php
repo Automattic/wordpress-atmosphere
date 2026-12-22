@@ -168,6 +168,8 @@ class Client_Metadata_Controller extends \WP_REST_Controller {
 		 *    `token_endpoint_auth_signing_alg` and `jwks`: those fields are
 		 *    reset after the filter runs, and any `jwks_uri` is dropped. A
 		 *    filter can shape the display fields, scopes and redirect URIs.
+		 *    To add scopes, use `atmosphere_oauth_scopes`: the authorization
+		 *    request does not read this filter.
 		 *  - `redirect_uris`: non-empty list of non-empty strings, where
 		 *    every entry is rooted at this site's admin over HTTPS
 		 *    (`admin_url('', 'https')` prefix). Off-site / empty /

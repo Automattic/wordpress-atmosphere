@@ -62,6 +62,7 @@ ATmosphere exposes a small set of filters and actions for plugins to extend beha
 | `atmosphere_at_tags` | filter | Add, change, or remove the AT Tags `<meta>` tags mapping a page to its AT Protocol records. |
 | `atmosphere_appview_host` | filter | Point Bluesky web links at an alternative AT Protocol appview (host or subpath). |
 | `atmosphere_appview_url` | filter | Rewrite the whole assembled appview link, including its route. |
+| `atmosphere_oauth_scopes` | filter | Request extra OAuth scopes with the connection, see [Requesting more scopes](#requesting-more-scopes). ATmosphere's own scopes are always requested. |
 | `atmosphere_publish_post_result` | action | React to a post-publish outcome (success or `WP_Error`). |
 | `atmosphere_publish_post_skipped` | action | React when a post that would have been shared is skipped before any publish job runs, for example because the login needs reconnecting. Receives the post and a `WP_Error` with the reason. |
 | `atmosphere_publish_comment_result` | action | React to a comment-publish outcome. |
@@ -554,6 +555,25 @@ New connections use a confidential OAuth client. ATmosphere generates a separate
 The signing key is encrypted with the same key material as the tokens. If that material changes, the key can no longer be read; as long as a live session still matches the current material the plugin reports the error, and once no such session exists it discards the key and generates a new one, so reconnecting works without manual cleanup.
 
 The original client-metadata URL remains a public-client document for existing connections. Their stored connection has no `client_id`, so refreshes continue using that legacy URL without a client assertion. A successful new authorization stores the `atmosphere/v2` client ID. Do not repoint or remove the legacy endpoint: authorization servers must be able to refresh those sessions until their users reconnect.
+
+### Requesting more scopes
+
+A plugin that builds on the connection can ask for scopes of its own, for example to write a custom collection:
+
+```php
+add_filter(
+	'atmosphere_oauth_scopes',
+	static function ( array $scopes ): array {
+		$scopes[] = 'repo:com.example.record';
+
+		return $scopes;
+	}
+);
+```
+
+The filter receives an empty list and returns the scopes to add. They are appended to the scopes ATmosphere needs, which are always requested, and entries that are not a scope token are dropped. The same list goes into the authorization request and into both client-metadata documents, so do not add scopes through `atmosphere_client_metadata`. The documents are fetched without a logged-in user and cached for a few minutes, so return the same list on every request, whoever is asking, and allow for that delay before connecting with a new scope. A return that is not a list of scope tokens triggers `_doing_it_wrong()`.
+
+A connection only holds the scopes that were requested when it was made. After adding a scope, check `Atmosphere\connection_scopes()` for it and ask the user to reconnect when it is missing. The function returns `null` when the granted scopes are unknown. It holds the scopes as the account's server wrote them, and a server may write a scope with parameters in another form than the request, so check what it returns for your scope.
 
 ## Templates and Admin UI
 

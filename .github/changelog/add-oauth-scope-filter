@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Plugins that build on the ATmosphere connection can now ask for additional permissions when the account is connected.

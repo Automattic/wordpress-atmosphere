@@ -39,6 +39,7 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 		\delete_option( 'atmosphere_identity' );
 		\delete_option( Client_Authentication::KEY_OPTION );
 		\remove_all_filters( 'pre_http_request' );
+		\remove_all_filters( 'atmosphere_oauth_scopes' );
 		\remove_all_actions( 'atmosphere_connected' );
 		\remove_all_actions( 'atmosphere_disconnected' );
 
@@ -315,6 +316,47 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 		$this->assertSame( 'https://auth.example.com', $claims['aud'], 'PAR assertion audience must be the issuer, not the PAR endpoint.' );
 		$this->assertSame( Client::client_id(), $claims['iss'] );
 		$this->assertSame( Client::client_id(), $claims['sub'] );
+	}
+
+	/**
+	 * The PAR request asks for the scopes a plugin added.
+	 */
+	public function test_authorize_par_request_carries_the_extra_scopes() {
+		\add_filter( 'atmosphere_oauth_scopes', static fn() => array( 'repo:com.example.record' ) );
+
+		$captured_args = null;
+
+		$this->mock_resolution_and_par( $captured_args );
+
+		$this->assertIsString( Client::authorize( 'alice.atmosphere-test.io' ) );
+
+		$scope = (string) ( $captured_args['body']['scope'] ?? '' );
+
+		$this->assertSame( Client::scopes(), $scope );
+		$this->assertContains( 'repo:com.example.record', \explode( ' ', $scope ) );
+	}
+
+	/**
+	 * Without a PAR endpoint, the authorization URL asks for the scopes a
+	 * plugin added.
+	 */
+	public function test_authorize_url_carries_the_extra_scopes() {
+		\add_filter( 'atmosphere_oauth_scopes', static fn() => array( 'repo:com.example.record' ) );
+
+		$captured_args = null;
+
+		$this->mock_resolution_and_par( $captured_args, false );
+
+		$result = Client::authorize( 'alice.atmosphere-test.io' );
+
+		$this->assertNotWPError( $result );
+		$this->assertNull( $captured_args, 'No PAR request is sent without a PAR endpoint.' );
+
+		$query = array();
+		\parse_str( (string) \wp_parse_url( $result, \PHP_URL_QUERY ), $query );
+
+		$this->assertSame( Client::scopes(), $query['scope'] );
+		$this->assertContains( 'repo:com.example.record', \explode( ' ', $query['scope'] ) );
 	}
 
 	/**
@@ -798,11 +840,12 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 	 * Mock the resolution chain and the PAR endpoint for a connect attempt.
 	 *
 	 * @param array|null $captured_args Filled with the PAR request arguments.
+	 * @param bool       $with_par      Whether the auth server advertises a PAR endpoint.
 	 */
-	private function mock_resolution_and_par( ?array &$captured_args ): void {
+	private function mock_resolution_and_par( ?array &$captured_args, bool $with_par = true ): void {
 		\add_filter(
 			'pre_http_request',
-			static function ( $response, $args, $url ) use ( &$captured_args ) {
+			static function ( $response, $args, $url ) use ( &$captured_args, $with_par ) {
 				if ( false !== \strpos( $url, '/.well-known/atproto-did' ) ) {
 					return array(
 						'response' => array( 'code' => 200 ),
@@ -845,11 +888,13 @@ class Test_Client_Authorize extends WP_UnitTestCase {
 						'response' => array( 'code' => 200 ),
 						'headers'  => new \WpOrg\Requests\Utility\CaseInsensitiveDictionary( array() ),
 						'body'     => (string) \wp_json_encode(
-							array(
-								'issuer'                 => 'https://auth.example.com',
-								'token_endpoint'         => 'https://auth.example.com/oauth/token',
-								'authorization_endpoint' => 'https://auth.example.com/oauth/authorize',
-								'pushed_authorization_request_endpoint' => 'https://auth.example.com/oauth/par',
+							\array_filter(
+								array(
+									'issuer'         => 'https://auth.example.com',
+									'token_endpoint' => 'https://auth.example.com/oauth/token',
+									'authorization_endpoint' => 'https://auth.example.com/oauth/authorize',
+									'pushed_authorization_request_endpoint' => $with_par ? 'https://auth.example.com/oauth/par' : null,
+								)
 							)
 						),
 					);
