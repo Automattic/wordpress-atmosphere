@@ -15,6 +15,7 @@ namespace Atmosphere\Content_Parser;
 
 use Atmosphere\Transformer\Post;
 use function Atmosphere\get_publishable_content;
+use function Atmosphere\is_decorative_image;
 use function Atmosphere\publishable_content_cache_key;
 use function Atmosphere\render_publishable_content;
 use function Atmosphere\rendered_html_contains_image;
@@ -252,7 +253,8 @@ abstract class Parser_Base implements Content_Parser {
 	 *
 	 * Walks the block tree (including inner blocks) and returns the
 	 * deduplicated attachment IDs in document order. Blocks without a
-	 * resolvable attachment ID (e.g. external-URL images) are skipped.
+	 * resolvable attachment ID (e.g. external-URL images) and images
+	 * marked as decorative are skipped.
 	 *
 	 * @param \WP_Post $post The WordPress post object.
 	 * @return int[]
@@ -265,6 +267,7 @@ abstract class Parser_Base implements Content_Parser {
 			static function ( array $block ) use ( &$ids ): void {
 				if ( 'core/image' === ( $block['blockName'] ?? '' )
 					&& ! empty( $block['attrs']['id'] )
+					&& ! is_decorative_image( $block )
 				) {
 					$ids[] = (int) $block['attrs']['id'];
 				}
@@ -417,10 +420,16 @@ abstract class Parser_Base implements Content_Parser {
 	/**
 	 * Attachment ID referenced by a `core/image` block, if any.
 	 *
+	 * An image marked as decorative is not published, so it has none.
+	 *
 	 * @param array $block Parsed block.
 	 * @return int|null
 	 */
 	final protected function image_attachment_id( array $block ): ?int {
+		if ( is_decorative_image( $block ) ) {
+			return null;
+		}
+
 		$id = (int) ( $block['attrs']['id'] ?? 0 );
 
 		return $id > 0 ? $id : null;

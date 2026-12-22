@@ -20,6 +20,7 @@ use function Atmosphere\build_at_uri;
 use function Atmosphere\debug_log;
 use function Atmosphere\get_did;
 use function Atmosphere\get_publishable_content;
+use function Atmosphere\is_decorative_image;
 use function Atmosphere\rendered_html_contains_image;
 use function Atmosphere\grapheme_length;
 use function Atmosphere\sanitize_text;
@@ -1235,10 +1236,11 @@ class Post extends Base {
 	 * Walks the block tree recursively (into `innerBlocks`) so an image
 	 * nested in a group, column, or cover block is still picked up.
 	 * Order is document order; duplicates are removed; non-positive IDs
-	 * are skipped. Only `core/image` blocks are inspected — `core/cover`
-	 * background images and `core/media-text` images are intentionally
-	 * out of scope; consumers needing those can wire them in via the
-	 * `atmosphere_post_embed` filter.
+	 * and images marked as decorative are skipped. Only `core/image`
+	 * blocks are inspected — `core/cover` background images and
+	 * `core/media-text` images are intentionally out of scope; consumers
+	 * needing those can wire them in via the `atmosphere_post_embed`
+	 * filter.
 	 *
 	 * The walker stops collecting once 32 IDs have been gathered — well
 	 * above the 4-image AT Protocol cap, but enough headroom that dedupe
@@ -1290,6 +1292,7 @@ class Post extends Base {
 				if ( ( $block['blockName'] ?? '' ) === 'core/image'
 					&& isset( $block['attrs']['id'] )
 					&& (int) $block['attrs']['id'] > 0
+					&& ! is_decorative_image( $block )
 				) {
 					$ids[] = (int) $block['attrs']['id'];
 				}
