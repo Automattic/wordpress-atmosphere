@@ -230,7 +230,7 @@ class Pckt extends Parser_Base {
 			$attrs['src']  = 'blob:' . $link;
 		}
 
-		$alt = $this->image_alt_text( $attachment_id );
+		$alt = $this->image_alt_text( $attachment_id, $block );
 		if ( '' !== $alt ) {
 			$attrs['alt'] = $alt;
 		}

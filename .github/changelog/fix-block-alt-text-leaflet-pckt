@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Alt text you add to an image block in the editor is now also included when your content format is Leaflet or pckt, and alt text containing < or > characters is no longer cut short on Bluesky.

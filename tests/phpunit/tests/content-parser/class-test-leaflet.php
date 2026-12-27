@@ -129,6 +129,53 @@ class Test_Leaflet extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * An image takes the alt text typed on its block, which WordPress does
+	 * not copy to the attachment, and falls back to the Media Library alt.
+	 *
+	 * @dataProvider data_image_alt_sources
+	 *
+	 * @param string $block_alt Alt attribute markup on the block's `<img>`.
+	 * @param string $meta_alt  Media Library alt text.
+	 * @param string $expected  Expected alt in the record.
+	 */
+	public function test_image_alt_prefers_block_alt( string $block_alt, string $meta_alt, string $expected ) {
+		$attachment_id = $this->make_image_attachment( $meta_alt );
+		$post          = self::factory()->post->create_and_get(
+			array( 'post_content' => $this->image_block( $attachment_id, $block_alt ) )
+		);
+
+		$blocks = $this->parser->parse( $post->post_content, $post )['pages'][0]['blocks'];
+		$image  = $this->find_block( $blocks, 'pub.leaflet.blocks.image' );
+
+		$this->assertSame( $expected, $image['alt'] );
+	}
+
+	/**
+	 * Each copy of a reused attachment keeps its own block alt text, and a
+	 * copy without one falls back to the Media Library alt.
+	 */
+	public function test_reused_image_keeps_alt_per_block() {
+		$attachment_id = $this->make_image_attachment( 'Alt from the Media Library' );
+		$post          = self::factory()->post->create_and_get(
+			array(
+				'post_content' => $this->image_block( $attachment_id, 'First copy' )
+					. $this->image_block( $attachment_id, 'Second copy' )
+					. $this->image_block( $attachment_id, '' ),
+			)
+		);
+
+		$blocks = $this->parser->parse( $post->post_content, $post )['pages'][0]['blocks'];
+		$alts   = array();
+		foreach ( $blocks as $wrapper ) {
+			if ( 'pub.leaflet.blocks.image' === ( $wrapper['block']['$type'] ?? '' ) ) {
+				$alts[] = $wrapper['block']['alt'] ?? null;
+			}
+		}
+
+		$this->assertSame( array( 'First copy', 'Second copy', 'Alt from the Media Library' ), $alts );
+	}
+
+	/**
 	 * An ordered list maps to the orderedList block.
 	 */
 	public function test_maps_ordered_list() {

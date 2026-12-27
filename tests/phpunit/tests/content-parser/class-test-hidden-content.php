@@ -149,6 +149,25 @@ class Test_Hidden_Content extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * An image shown to visitors without block alt text does not borrow the
+	 * alt from a hidden copy of the same attachment.
+	 */
+	public function test_no_parser_publishes_alt_from_hidden_copy_of_image(): void {
+		$attachment_id = $this->make_image_attachment( 'Public alt' );
+		$hidden        = \sprintf(
+			'<!-- wp:image {"id":%1$d,"atmHidden":true} --><figure class="wp-block-image"><img src="https://example.com/photo.jpg" alt="%2$s" class="wp-image-%1$d"/></figure><!-- /wp:image -->',
+			$attachment_id,
+			self::MARKER
+		);
+		$post          = self::factory()->post->create_and_get(
+			array( 'post_content' => $this->image_block( $attachment_id, '' ) . $hidden )
+		);
+
+		$this->assertStringNotContainsString( self::MARKER, render_publishable_content( $post ), 'The fixture must hide the marker on the page.' );
+		$this->assert_no_parser_publishes( $post, self::MARKER );
+	}
+
+	/**
 	 * Block comments in rendered output that the render did not write, like
 	 * third-party text printed by a shortcode, do not become blocks, so they
 	 * cannot hand a parser an attachment ID.
