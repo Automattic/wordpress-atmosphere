@@ -20,7 +20,7 @@
 		"release": "node bin/release.js"
 	},
 	"devDependencies": {
-		"@babel/core": "^7.29.19",
+		"@babel/core": "^7.29.21",
 		"@testing-library/jest-dom": "^8.0.0",
 		"@testing-library/react": "^16.3.3",
 		"@testing-library/user-event": "^14.6.15",
@@ -31,7 +31,7 @@
 		"@wordpress/components": "^45.0.0",
 		"@wordpress/core-data": "^9.4.1",
 		"@wordpress/data": "^11.0.0",
-		"@wordpress/edit-post": "^9.3.0",
+		"@wordpress/edit-post": "^9.4.1",
 		"@wordpress/editor": "^16.3.0",
 		"@wordpress/element": "^10.0.0",
 		"@wordpress/env": "^12.4.1",
@@ -39,7 +39,7 @@
 		"@wordpress/interactivity": "^8.4.1",
 		"@wordpress/jest-preset-default": "^14.2.0",
 		"@wordpress/plugins": "^8.4.1",
-		"@wordpress/scripts": "^37.3.0",
+		"@wordpress/scripts": "^38.0.1",
 		"babel-jest": "^30.5.2",
 		"jest": "^30.5.2",
 		"jest-environment-jsdom": "^30.5.2"
