@@ -496,8 +496,9 @@ abstract class Parser_Base implements Content_Parser {
 				$name = (string) ( $block['blockName'] ?? '' );
 
 				if ( 'core/image' === $name ) {
-					$attachment_id = $this->image_attachment_id( $block );
-					if ( null !== $attachment_id && ! rendered_html_contains_image( $rendered_html, $attachment_id ) ) {
+					// The saved ID, not image_attachment_id(): a decorative image can be replaced too.
+					$attachment_id = (int) ( $block['attrs']['id'] ?? 0 );
+					if ( $attachment_id > 0 && ! rendered_html_contains_image( $rendered_html, $attachment_id ) ) {
 						$visible = false;
 					}
 					return;

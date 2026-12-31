@@ -3025,6 +3025,88 @@ class Test_Publisher extends WP_UnitTestCase {
 	}
 
 	/**
+	 * With a teaser-thread composition, an overflowing untitled post that
+	 * is stored as one record stays one record when its images are
+	 * decorative, and still becomes a thread when it has no images.
+	 *
+	 * @dataProvider provide_overflowing_posts
+	 *
+	 * @param bool $decorative Whether the post has a decorative image.
+	 */
+	public function test_update_keeps_single_post_with_only_decorative_images( bool $decorative ) {
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'ornament.jpg',
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+		$image         = \sprintf(
+			'<!-- wp:image {"id":%1$d,"isDecorative":true} --><figure class="wp-block-image"><img src="https://example.com/ornament.jpg" alt="" class="wp-image-%1$d" role="none"/></figure><!-- /wp:image -->',
+			$attachment_id
+		);
+		$post          = self::factory()->post->create_and_get(
+			array(
+				'post_title'   => '',
+				'post_excerpt' => '',
+				'post_content' => '<!-- wp:paragraph --><p>' . \str_repeat( 'One more sentence for the caption. ', 30 ) . '</p><!-- /wp:paragraph -->' . ( $decorative ? $image : '' ),
+			)
+		);
+
+		$root_uri = 'at://did:plc:test123/app.bsky.feed.post/stored-rkey-1';
+		\update_post_meta(
+			$post->ID,
+			Post::META_THREAD_RECORDS,
+			array(
+				array(
+					'uri' => $root_uri,
+					'cid' => 'bafyreibstored',
+					'tid' => 'stored-rkey-1',
+				),
+			)
+		);
+		\update_post_meta( $post->ID, Post::META_URI, $root_uri );
+		\update_post_meta( $post->ID, Post::META_TID, 'stored-rkey-1' );
+		\update_post_meta( $post->ID, Post::META_CID, 'bafyreibstored' );
+		\update_post_meta( $post->ID, Document::META_URI, 'at://did:plc:test123/site.standard.document/doc-rkey-1' );
+		\update_post_meta( $post->ID, Document::META_TID, 'doc-rkey-1' );
+
+		\add_filter( 'atmosphere_long_form_composition', fn() => 'teaser-thread' );
+
+		$this->assertGreaterThan( 1, \count( ( new Post( $post ) )->build_long_form_records() ), 'A new post is still published as a thread.' );
+
+		$this->register_capture( $post->ID );
+		$this->assertIsArray( Publisher::update( $post ) );
+
+		$writes = $this->captured_calls[0]['writes'];
+
+		if ( ! $decorative ) {
+			$this->assertSame( 'com.atproto.repo.applyWrites#delete', $writes[0]['$type'] );
+			return;
+		}
+
+		$this->assertCount( 1, $this->captured_calls );
+		$this->assertSame(
+			array( 'com.atproto.repo.applyWrites#update', 'com.atproto.repo.applyWrites#update' ),
+			\array_column( $writes, '$type' )
+		);
+		$this->assertSame( array( 'stored-rkey-1', 'doc-rkey-1' ), \array_column( $writes, 'rkey' ) );
+		$this->assertSame( 'app.bsky.embed.external', $writes[0]['value']['embed']['$type'] );
+		$this->assertSame( $root_uri, \get_post_meta( $post->ID, Post::META_URI, true ) );
+	}
+
+	/**
+	 * Overflowing posts with and without a decorative image.
+	 *
+	 * @return array<string, array{0: bool}>
+	 */
+	public static function provide_overflowing_posts(): array {
+		return array(
+			'decorative image' => array( true ),
+			'no image'         => array( false ),
+		);
+	}
+
+	/**
 	 * When rewrite_thread deletes the old records successfully but the
 	 * subsequent republish fails, the pre-delete manifest is persisted
 	 * to META_ORPHAN_RECORDS (phase=rewrite) so operators can audit

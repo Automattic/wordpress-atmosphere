@@ -17,7 +17,11 @@ namespace Atmosphere\Tests\Content_Parser;
 require_once __DIR__ . '/trait-block-fixtures.php';
 
 use Atmosphere\Atmosphere;
+use Atmosphere\Content_Parser\Html;
+use Atmosphere\Content_Parser\Leaflet;
+use Atmosphere\Content_Parser\Markpub;
 use Atmosphere\Content_Parser\Parser_Base;
+use Atmosphere\Content_Parser\Pckt;
 use Atmosphere\Content_Parser\Registry;
 use function Atmosphere\get_publishable_content;
 use function Atmosphere\render_publishable_content;
@@ -146,6 +150,70 @@ class Test_Hidden_Content extends \WP_UnitTestCase {
 		);
 
 		$this->assert_no_parser_publishes( $post, self::MARKER, 'bafyfakecid' );
+	}
+
+	/**
+	 * When a plugin replaces an image, the selected structured format does
+	 * not apply and the HTML format publishes the notice.
+	 *
+	 * @dataProvider provide_replaced_images
+	 *
+	 * @param string $format      Selected content format.
+	 * @param bool   $decorative  Whether the image is marked as decorative.
+	 * @param string $replacement HTML shown instead of the image.
+	 */
+	public function test_replaced_image_falls_back_to_html( string $format, bool $decorative, string $replacement ): void {
+		$attachment_id = $this->make_image_attachment( self::MARKER );
+		$image         = $decorative
+			? \sprintf(
+				'<!-- wp:image {"id":%1$d,"isDecorative":true} --><figure class="wp-block-image"><img src="https://example.com/ornament.jpg" alt="" class="wp-image-%1$d" role="none"/></figure><!-- /wp:image -->',
+				$attachment_id
+			)
+			: $this->image_block( $attachment_id );
+		$post          = self::factory()->post->create_and_get(
+			array( 'post_content' => '<!-- wp:paragraph --><p>Public intro.</p><!-- /wp:paragraph -->' . $image )
+		);
+
+		\update_option( Registry::OPTION_FORMAT, $format );
+		$this->assertSame( $format, Registry::select( $post )->get_type(), 'The selected format applies while the image is shown.' );
+
+		Parser_Base::flush_block_cache();
+		\add_filter(
+			'render_block',
+			static fn( $content, $block ) => 'core/image' === ( $block['blockName'] ?? '' ) ? $replacement : $content,
+			10,
+			2
+		);
+
+		$parser = Registry::select( $post );
+		$this->assertInstanceOf( Html::class, $parser );
+
+		$output = (string) \wp_json_encode( $parser->parse( get_publishable_content( $post ), $post ) );
+		$this->assertStringContainsString( 'Subscribe to see this image.', $output );
+		$this->assertStringNotContainsString( self::MARKER, $output );
+	}
+
+	/**
+	 * Every structured format, with a decorative and a regular image that
+	 * is replaced by a plain notice or by one with a decorative icon.
+	 *
+	 * @return array<string, array{0: string, 1: bool, 2: string}>
+	 */
+	public static function provide_replaced_images(): array {
+		$notice = '<p>Subscribe to see this image.</p>';
+		$icon   = '<p><img src="https://example.com/lock.svg" alt="" role="presentation"/>Subscribe to see this image.</p>';
+		$cases  = array();
+
+		foreach ( array( Leaflet::class, Pckt::class, Markpub::class ) as $class ) {
+			$format = ( new $class() )->get_type();
+
+			$cases[ "{$format}, decorative image" ]       = array( $format, true, $notice );
+			$cases[ "{$format}, decorative image, icon" ] = array( $format, true, $icon );
+			$cases[ "{$format}, regular image" ]          = array( $format, false, $notice );
+			$cases[ "{$format}, regular image, icon" ]    = array( $format, false, $icon );
+		}
+
+		return $cases;
 	}
 
 	/**

@@ -1261,9 +1261,11 @@ class Post extends Base {
 	 * @param array<int, string> $block_alts Optional. Receives the first non-empty
 	 *                                       `alt` of each publicly rendered
 	 *                                       image, keyed by attachment ID.
+	 * @param bool               $include_decorative Optional. Also collect images marked as
+	 *                                               decorative. Default false.
 	 * @return int[]
 	 */
-	private function collect_image_attachment_ids( array &$block_alts = array() ): array {
+	private function collect_image_attachment_ids( array &$block_alts = array(), bool $include_decorative = false ): array {
 		$content = get_publishable_content( $this->object );
 
 		if ( '' === $content || ! \has_blocks( $content ) ) {
@@ -1279,7 +1281,7 @@ class Post extends Base {
 		$max_ids   = 32;
 		$max_depth = 16;
 
-		$walker = static function ( array $blocks, int $depth ) use ( &$walker, &$ids, $max_ids, $max_depth ): void {
+		$walker = static function ( array $blocks, int $depth ) use ( &$walker, &$ids, $max_ids, $max_depth, $include_decorative ): void {
 			if ( $depth > $max_depth ) {
 				return;
 			}
@@ -1292,7 +1294,7 @@ class Post extends Base {
 				if ( ( $block['blockName'] ?? '' ) === 'core/image'
 					&& isset( $block['attrs']['id'] )
 					&& (int) $block['attrs']['id'] > 0
-					&& ! is_decorative_image( $block )
+					&& ( $include_decorative || ! is_decorative_image( $block ) )
 				) {
 					$ids[] = (int) $block['attrs']['id'];
 				}
@@ -2112,10 +2114,12 @@ class Post extends Base {
 	 * gallery. A photo post with a long caption keeps its images and accepts
 	 * the caption truncation; only the text-only link-blog case converts.
 	 *
-	 * @param \WP_Post $post Post being transformed.
+	 * @param \WP_Post $post               Post being transformed.
+	 * @param bool     $include_decorative Optional. Count images marked as decorative
+	 *                                     as in-body images. Default false.
 	 * @return bool
 	 */
-	private function is_short_form( \WP_Post $post ): bool {
+	private function is_short_form( \WP_Post $post, bool $include_decorative = false ): bool {
 		if ( \post_type_supports( $post->post_type, 'title' ) && ! empty( $post->post_title ) && ! \get_post_format( $post ) ) {
 			return false;
 		}
@@ -2126,7 +2130,9 @@ class Post extends Base {
 
 		// Overflowing: only convert to long-form when there are no in-body
 		// images to preserve as a native gallery.
-		return ! empty( $this->collect_image_attachment_ids() );
+		$block_alts = array();
+
+		return ! empty( $this->collect_image_attachment_ids( $block_alts, $include_decorative ) );
 	}
 
 	/**
@@ -2553,6 +2559,21 @@ class Post extends Base {
 		switch ( $strategy ) {
 			case 'teaser-thread':
 				if ( $this->requires_link_card_for_teaser_thread() ) {
+					\do_action( 'atmosphere_long_form_strategy_downgraded', $this->object, $strategy, 'link-card' );
+					return array( $this->record_for_link_card() );
+				}
+
+				/*
+				 * A post that is only long-form because its images are
+				 * decorative may be on Bluesky as a single short-form
+				 * post. Keep it a single record, as a link card, so an
+				 * edit updates it in place: a thread would delete the
+				 * post together with its replies and likes.
+				 */
+				if ( 1 === $stored_count
+					&& ! $this->is_short_form( $this->object )
+					&& $this->is_short_form( $this->object, true )
+				) {
 					\do_action( 'atmosphere_long_form_strategy_downgraded', $this->object, $strategy, 'link-card' );
 					return array( $this->record_for_link_card() );
 				}
