@@ -44,6 +44,7 @@ class Test_Scopes_Filter extends \WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		\remove_all_filters( 'atmosphere_oauth_scopes' );
+		\remove_all_filters( 'atmosphere_client_metadata' );
 		\delete_option( Client_Authentication::KEY_OPTION );
 		parent::tear_down();
 	}
@@ -160,6 +161,86 @@ class Test_Scopes_Filter extends \WP_UnitTestCase {
 
 		$this->assertSame( Client::scopes(), $data['scope'] );
 		$this->assertContains( 'repo:com.example.record', \explode( ' ', $data['scope'] ) );
+	}
+
+	/**
+	 * Whatever `atmosphere_client_metadata` does to `scope`, both documents
+	 * list every requested scope, and each scope once.
+	 *
+	 * @dataProvider provide_metadata_scopes
+	 *
+	 * @param string $controller Client metadata controller class.
+	 * @param mixed  $scope      The `scope` the filter sets, null to remove it.
+	 * @param string $added      What the document lists after the requested scopes.
+	 */
+	public function test_client_metadata_always_lists_the_requested_scopes( string $controller, $scope, string $added ) {
+		\add_filter( 'atmosphere_oauth_scopes', static fn() => array( 'repo:com.example.record' ) );
+		\add_filter(
+			'atmosphere_client_metadata',
+			static function ( $metadata ) use ( $scope ) {
+				if ( null === $scope ) {
+					unset( $metadata['scope'] );
+				} else {
+					$metadata['scope'] = \is_string( $scope ) ? \str_replace( '{scope}', $metadata['scope'], $scope ) : $scope;
+				}
+
+				return $metadata;
+			}
+		);
+
+		$data = ( new $controller() )->get_metadata()->get_data();
+
+		$this->assertSame( Client::scopes() . $added, $data['scope'] );
+	}
+
+	/**
+	 * Ways to change `scope` in the metadata filter, for every controller.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_metadata_scopes(): array {
+		$scopes = array(
+			'fixed string'     => array( 'atproto', '' ),
+			'same scope twice' => array( '{scope} repo:com.example.record', '' ),
+			'another scope'    => array( '{scope} repo:com.example.other', ' repo:com.example.other' ),
+			'extra spaces'     => array( ' {scope}  repo:com.example.other ', ' repo:com.example.other' ),
+			'empty'            => array( '', '' ),
+			'not a string'     => array( array( 'atproto' ), '' ),
+			'removed'          => array( null, '' ),
+		);
+		$cases  = array();
+
+		foreach ( self::provide_metadata_controllers() as $version => list( $controller ) ) {
+			foreach ( $scopes as $name => list( $scope, $added ) ) {
+				$cases[ "{$version}, {$name}" ] = array( $controller, $scope, $added );
+			}
+		}
+
+		return $cases;
+	}
+
+	/**
+	 * An invalid return also reaches the debug log.
+	 */
+	public function test_invalid_return_is_logged() {
+		$this->setExpectedIncorrectUsage( 'Atmosphere\OAuth\Client::scopes' );
+
+		$messages = array();
+		\add_filter(
+			'atmosphere_debug_log',
+			static function ( $enabled, $message ) use ( &$messages ) {
+				$messages[] = $message;
+				return $enabled;
+			},
+			10,
+			2
+		);
+		\add_filter( 'atmosphere_oauth_scopes', static fn() => array( 'two scopes' ) );
+
+		Client::scopes();
+
+		$this->assertCount( 1, $messages );
+		$this->assertStringContainsString( 'atmosphere_oauth_scopes', $messages[0] );
 	}
 
 	/**

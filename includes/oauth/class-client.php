@@ -274,9 +274,10 @@ class Client {
 		 *
 		 * The list feeds the authorization request and the client metadata
 		 * document alike, and the document is fetched without a logged-in
-		 * user. Return the same list on every request, or the two differ.
-		 * A connection made before a scope was added does not hold it:
-		 * read the granted scopes with
+		 * user. Append to the list and return the same scopes on every
+		 * request: if the two differ, connecting can fail for the whole
+		 * site. A connection made before a scope was added does not hold
+		 * it: read the granted scopes with
 		 * {@see \Atmosphere\connection_scopes()} and ask for a reconnect.
 		 *
 		 * @since unreleased
@@ -306,6 +307,9 @@ class Client {
 				\esc_html__( 'atmosphere_oauth_scopes must return a list of OAuth scope tokens; other values are ignored.', 'atmosphere' ),
 				'unreleased'
 			);
+
+			// `_doing_it_wrong()` is silent in production.
+			debug_log( 'atmosphere_oauth_scopes filter returned an invalid value; the invalid scopes are ignored.' );
 		}
 
 		return \implode( ' ', $scopes );

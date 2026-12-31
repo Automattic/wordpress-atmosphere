@@ -563,7 +563,8 @@ A plugin that builds on the connection can ask for scopes of its own, for exampl
 ```php
 add_filter(
 	'atmosphere_oauth_scopes',
-	static function ( array $scopes ): array {
+	static function ( $scopes ) {
+		$scopes   = (array) $scopes;
 		$scopes[] = 'repo:com.example.record';
 
 		return $scopes;
@@ -571,9 +572,21 @@ add_filter(
 );
 ```
 
-The filter receives an empty list and returns the scopes to add. They are appended to the scopes ATmosphere needs, which are always requested, and entries that are not a scope token are dropped. The same list goes into the authorization request and into both client-metadata documents, so do not add scopes through `atmosphere_client_metadata`. The documents are fetched without a logged-in user and cached for a few minutes, so return the same list on every request, whoever is asking, and allow for that delay before connecting with a new scope. A return that is not a list of scope tokens triggers `_doing_it_wrong()`.
+Append to `$scopes` and return it. Other plugins use the same filter, so returning a new array drops the scopes they added. Do not type the parameter as `array`: an earlier callback can return something else, and the type error would break both client-metadata documents.
 
-A connection only holds the scopes that were requested when it was made. After adding a scope, check `Atmosphere\connection_scopes()` for it and ask the user to reconnect when it is missing. The function returns `null` when the granted scopes are unknown. It holds the scopes as the account's server wrote them, and a server may write a scope with parameters in another form than the request, so check what it returns for your scope.
+The scopes are added to the ones ATmosphere needs, which are always requested. Entries that are not a scope token are dropped, which triggers `_doing_it_wrong()` and a line in the debug log.
+
+The same list goes into the authorization request and into both client-metadata documents. The account's server rejects a request for a scope that is not in the document, so if the lists differ, connecting can fail for the whole site. The server fetches the document without a logged-in user: add the filter on every request, not behind `is_admin()`, `admin_init` or a capability check. Do not use `atmosphere_client_metadata` to add scopes, because the authorization request does not read it. A `scope` set there is merged with the requested scopes.
+
+The document is cached for 5 minutes by ATmosphere and up to 10 more by Bluesky's server. After adding a scope, it can take about 15 minutes until a connection with it works.
+
+A connection only holds the scopes that were requested when it was made. To find out if a reconnect is needed, read `Atmosphere\connection_scopes()`:
+
+- `null` means the granted scopes are unknown, not that yours is missing. Do not ask for a reconnect in that case.
+- The list holds the scopes as the account's server wrote them, which can differ from the request. A server may write a scope with parameters in another form.
+- Bluesky's server replaces an `include:` scope with the scopes it stands for. Check for one of those, not for the `include:` string, or you ask for a reconnect every time.
+
+When a scope is removed from the filter, an existing connection should keep working and keep the permission until the next reconnect. This is based on the code of Bluesky's server, it is not tested with a real account.
 
 ## Templates and Admin UI
 
