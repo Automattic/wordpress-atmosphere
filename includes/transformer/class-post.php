@@ -650,6 +650,7 @@ class Post extends Base {
 			'text'      => $text,
 			'createdAt' => $this->to_iso8601( $this->object->post_date_gmt ),
 			'langs'     => $this->get_langs(),
+			'via'       => self::BLUESKY_VIA,
 		);
 
 		if ( $this->projecting ) {
@@ -3066,6 +3067,7 @@ class Post extends Base {
 			'text'      => $text,
 			'createdAt' => $this->to_iso8601( $this->object->post_date_gmt ),
 			'langs'     => $this->get_langs(),
+			'via'       => self::BLUESKY_VIA,
 		);
 
 		// Skip DNS-resolving facet extraction in projection mode (see $projecting).
@@ -3140,6 +3142,7 @@ class Post extends Base {
 			'text'      => $text,
 			'createdAt' => $this->to_iso8601( $this->object->post_date_gmt ),
 			'langs'     => $this->get_langs(),
+			'via'       => self::BLUESKY_VIA,
 		);
 
 		// Skip DNS-resolving facet extraction in projection mode (see $projecting).

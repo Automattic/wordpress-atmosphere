@@ -39,6 +39,19 @@ abstract class Base {
 	public const BLUESKY_MAX_GRAPHEMES = 300;
 
 	/**
+	 * Name of the publishing app, sent as `via` on `app.bsky.feed.post` records.
+	 *
+	 * `via` is not part of the lexicon. It is a convention several clients
+	 * share, always a plain string. Not translated, so the value is the same
+	 * on every site.
+	 *
+	 * @since unreleased
+	 *
+	 * @var string
+	 */
+	public const BLUESKY_VIA = 'ATmosphere for WordPress';
+
+	/**
 	 * The WordPress object being transformed.
 	 *
 	 * @var mixed
