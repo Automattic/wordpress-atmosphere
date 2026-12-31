@@ -94,8 +94,8 @@ class Client_Metadata_Controller extends \WP_REST_Controller {
 	 * Fields that identify and authenticate the client.
 	 *
 	 * Served before the filter and re-applied after it, so a filter can
-	 * shape the display fields, scopes and redirect URIs but never move a
-	 * document to a different client or downgrade how it authenticates.
+	 * shape the display fields and redirect URIs and add scopes, but never
+	 * move a document to a different client or downgrade how it authenticates.
 	 *
 	 * @return array|\WP_Error
 	 *
@@ -136,6 +136,7 @@ class Client_Metadata_Controller extends \WP_REST_Controller {
 			);
 		}
 
+		$scopes   = Client::scopes();
 		$metadata = \array_merge(
 			$pinned,
 			array(
@@ -151,7 +152,7 @@ class Client_Metadata_Controller extends \WP_REST_Controller {
 				 * request scope against the metadata; a drift here
 				 * silently downgrades to the smaller of the two.
 				 */
-				'scope'                    => Client::scopes(),
+				'scope'                    => $scopes,
 				'dpop_bound_access_tokens' => true,
 				'application_type'         => 'web',
 			)
@@ -167,7 +168,10 @@ class Client_Metadata_Controller extends \WP_REST_Controller {
 		 *    `token_endpoint_auth_method` and, for the confidential client,
 		 *    `token_endpoint_auth_signing_alg` and `jwks`: those fields are
 		 *    reset after the filter runs, and any `jwks_uri` is dropped. A
-		 *    filter can shape the display fields, scopes and redirect URIs.
+		 *    filter can shape the display fields and redirect URIs.
+		 *    To add scopes, use `atmosphere_oauth_scopes`: the authorization
+		 *    request does not read this filter. A `scope` set here is merged
+		 *    with the requested scopes, it cannot remove one of them.
 		 *  - `redirect_uris`: non-empty list of non-empty strings, where
 		 *    every entry is rooted at this site's admin over HTTPS
 		 *    (`admin_url('', 'https')` prefix). Off-site / empty /
@@ -218,6 +222,17 @@ class Client_Metadata_Controller extends \WP_REST_Controller {
 
 		// See pinned_fields(): the client identity is not filterable.
 		$metadata = \array_merge( $metadata, $pinned );
+
+		/*
+		 * The auth server rejects a request for a scope that is not in this
+		 * document, and a document that lists a scope twice. Always serve the
+		 * requested scopes, plus any the filter added, each once.
+		 */
+		$filtered_scope    = \is_string( $metadata['scope'] ?? null ) ? $metadata['scope'] : '';
+		$metadata['scope'] = \implode(
+			' ',
+			\array_unique( \preg_split( '/\s+/', $scopes . ' ' . $filtered_scope, -1, PREG_SPLIT_NO_EMPTY ) )
+		);
 
 		// A client supplies `jwks` or `jwks_uri`, never both, and the key is ours. Stripped on both documents so they cannot drift.
 		unset( $metadata['jwks_uri'] );

@@ -238,6 +238,7 @@ use function Atmosphere\is_connected;
 \apply_filters( 'atmosphere_reply_backfill_batch_size',   5 ); // Posts audited per daily reply-backfill run; 0 disables the rolling audit; clamped to 20.
 \apply_filters( 'atmosphere_publish_retry_delays',        array( 60, 300, 900 ) ); // Backoff ladder for failed publish/update cron workers; length = retry budget; empty array disables retries.
 \apply_filters( 'atmosphere_oauth_redirect_uri',          $uri );
+\apply_filters( 'atmosphere_oauth_scopes',                array() ); // Extra OAuth scopes to request with the connection; added to the plugin's own, which are always requested. Invalid entries are dropped and reported.
 \apply_filters( 'atmosphere_client_metadata',             $metadata, $version ); // $version is 'v2' (confidential client) or 'v1' (legacy public client).
 \apply_filters( 'atmosphere_at_tags',                     $tags ); // AT Tags <meta> mapping the page to its records; tag name => list of AT-URIs. Empty array suppresses them.
 \apply_filters( 'atmosphere_appview_host',                'bsky.app', $path, $context ); // Host/subpath for appview web links; normalized; $context keys: type|did|handle|rkey|tag.
