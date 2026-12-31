@@ -37,6 +37,7 @@ use function Atmosphere\is_comment_publishing_enabled;
 use function Atmosphere\is_bluesky_post_enabled;
 use function Atmosphere\reauth_lead_for_current_user;
 use function Atmosphere\rendered_html_contains_image;
+use function Atmosphere\is_decorative_image;
 use function Atmosphere\render_publishable_content;
 
 /**
@@ -1626,6 +1627,28 @@ class Test_Functions extends \WP_UnitTestCase {
 		$this->assertTrue( $status['action'] );
 		$this->assertFalse( $status['can_share'] );
 		$this->assertTrue( $status['sharing_enabled'] );
+	}
+
+	/**
+	 * A decorative image is found by the block attribute or by the `role`
+	 * of its `<img>`.
+	 */
+	public function test_is_decorative_image() {
+		$img = static fn( string $attributes ) => array( 'innerHTML' => '<figure><img src="a.jpg" ' . $attributes . '/></figure>' );
+
+		$this->assertTrue( is_decorative_image( array( 'attrs' => array( 'isDecorative' => true ) ) ) );
+		$this->assertTrue( is_decorative_image( $img( 'alt="" role="none"' ) ) );
+		$this->assertTrue( is_decorative_image( $img( 'role="presentation"' ) ) );
+		$this->assertTrue( is_decorative_image( $img( 'role=" NONE "' ) ) );
+		$this->assertTrue( is_decorative_image( $img( 'role="presentation img"' ) ) );
+
+		$this->assertFalse( is_decorative_image( array() ) );
+		$this->assertFalse( is_decorative_image( array( 'attrs' => array( 'isDecorative' => false ) ) ) );
+		$this->assertFalse( is_decorative_image( $img( 'alt=""' ) ), 'An empty alt alone is not decorative.' );
+		$this->assertFalse( is_decorative_image( $img( 'role="img"' ) ) );
+		$this->assertFalse( is_decorative_image( $img( 'role="img none"' ) ) );
+		$this->assertFalse( is_decorative_image( $img( 'role' ) ) );
+		$this->assertFalse( is_decorative_image( array( 'innerHTML' => '<p role="none">No image.</p>' ) ) );
 	}
 
 	/**

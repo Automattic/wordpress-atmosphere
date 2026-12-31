@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Images marked as decorative in the editor are no longer shared.

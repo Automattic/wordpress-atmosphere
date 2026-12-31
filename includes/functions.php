@@ -1552,6 +1552,47 @@ function rendered_html_contains_image( string $html, int $attachment_id ): bool 
 }
 
 /**
+ * Whether an image is marked as decorative.
+ *
+ * The image block's "Mark as decorative" option stores `isDecorative` in
+ * the block attributes and puts `role="none"` on the `<img>`. A decorative
+ * image carries no information and no record format can mark an image as
+ * decorative, so it is not published. An empty `alt` alone does not count:
+ * that image falls back to the Media Library alt text.
+ *
+ * Also reads the `role` of the first `<img>` in the block's inner HTML
+ * (`none` or `presentation`), so it works for an image in classic content
+ * when called with `array( 'innerHTML' => $img_tag )`.
+ *
+ * @since unreleased
+ *
+ * @param array $block Parsed block, or an array with only `innerHTML`.
+ * @return bool
+ */
+function is_decorative_image( array $block ): bool {
+	if ( ! empty( $block['attrs']['isDecorative'] ) ) {
+		return true;
+	}
+
+	$processor = new \WP_HTML_Tag_Processor( (string) ( $block['innerHTML'] ?? '' ) );
+
+	if ( ! $processor->next_tag( 'img' ) ) {
+		return false;
+	}
+
+	$role = $processor->get_attribute( 'role' );
+
+	if ( ! \is_string( $role ) ) {
+		return false;
+	}
+
+	// `role` is a list of tokens; only the first one is read.
+	$role = \strtolower( (string) \strtok( \trim( $role ), " \t\n\r\f" ) );
+
+	return 'none' === $role || 'presentation' === $role;
+}
+
+/**
  * Whether the plugin is running purely as a connection layer for another plugin.
  *
  * A host plugin that embeds ATmosphere only to reuse its AT Protocol

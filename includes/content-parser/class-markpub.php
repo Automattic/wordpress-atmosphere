@@ -13,6 +13,8 @@
 
 namespace Atmosphere\Content_Parser;
 
+use function Atmosphere\is_decorative_image;
+
 \defined( 'ABSPATH' ) || exit;
 
 /**
@@ -157,6 +159,10 @@ class Markpub extends Parser_Base {
 	 * @return string|null
 	 */
 	private static function image( array $block ): ?string {
+		if ( is_decorative_image( $block ) ) {
+			return null;
+		}
+
 		$html = $block['innerHTML'] ?? '';
 		$src  = '';
 		$alt  = '';
@@ -351,6 +357,10 @@ class Markpub extends Parser_Base {
 		$md = self::safe_replace_callback(
 			'#<img[^>]+>#si',
 			static function ( $m ) {
+				if ( is_decorative_image( array( 'innerHTML' => $m[0] ) ) ) {
+					return '';
+				}
+
 				$processor = new \WP_HTML_Tag_Processor( $m[0] );
 				if ( $processor->next_tag( 'IMG' ) ) {
 					$src = $processor->get_attribute( 'src' ) ?? '';

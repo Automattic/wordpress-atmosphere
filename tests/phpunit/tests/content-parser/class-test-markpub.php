@@ -325,6 +325,25 @@ class Test_Markpub extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An image marked as decorative in classic content is left out; an
+	 * image with an empty alt only is kept.
+	 */
+	public function test_classic_content_drops_decorative_images() {
+		$post   = self::factory()->post->create_and_get();
+		$result = $this->parse_content(
+			'<p>Before <img src="https://example.com/none.jpg" alt="" role="none" /> <img src="https://example.com/presentation.jpg" role="presentation" /> <img src="https://example.com/empty-alt.jpg" alt="" /> after.</p>',
+			$post
+		);
+		$md     = $result['text']['markdown'];
+
+		$this->assertStringNotContainsString( 'none.jpg', $md );
+		$this->assertStringNotContainsString( 'presentation.jpg', $md );
+		$this->assertStringContainsString( '![](https://example.com/empty-alt.jpg)', $md );
+		$this->assertStringContainsString( 'Before', $md );
+		$this->assertStringContainsString( 'after.', $md );
+	}
+
+	/**
 	 * Test that sibling content after </figcaption> inside the same
 	 * <figure> does not bleed into the extracted caption text.
 	 */
