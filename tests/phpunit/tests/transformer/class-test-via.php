@@ -9,14 +9,13 @@
 
 namespace Atmosphere\Tests\Transformer;
 
-use WP_UnitTestCase;
 use Atmosphere\Transformer\Comment;
 use Atmosphere\Transformer\Post;
 
 /**
  * Every Bluesky post record names the publishing app.
  */
-class Test_Via extends WP_UnitTestCase {
+class Test_Via extends \WP_UnitTestCase {
 
 	/**
 	 * Remove any filters that tests in this class added.
