@@ -95,6 +95,7 @@ class Comment extends Base {
 				'text'      => '',
 				'createdAt' => $this->to_iso8601( $comment->comment_date_gmt ),
 				'langs'     => $this->get_langs(),
+				'via'       => self::BLUESKY_VIA,
 			);
 		}
 
@@ -105,6 +106,7 @@ class Comment extends Base {
 			'text'      => $text,
 			'createdAt' => $this->to_iso8601( $comment->comment_date_gmt ),
 			'langs'     => $this->get_langs(),
+			'via'       => self::BLUESKY_VIA,
 			'reply'     => $this->build_reply_ref( $comment ),
 		);
 

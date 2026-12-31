@@ -55,7 +55,8 @@ ATmosphere exposes a small set of filters and actions for plugins to extend beha
 | `atmosphere_should_sync_replies` | filter | Effective on/off for importing Bluesky replies as comments; runs after the stored setting and connection-only mode, and has the final say. Re-enable this lane while in connection-only mode. Not the per-reply `_reply` filter below. |
 | `atmosphere_should_sync_publication` | filter | Effective on/off for writing/refreshing the `site.standard.publication` record. Defaults on, forced off in connection-only mode, and this has the final say — so a connection-layer host doesn't get a public publication record written on connect unless it opts back in. |
 | `atmosphere_should_sync_reply` | filter | Customise which inbound Bluesky replies become WordPress comments. |
-| `atmosphere_transform_bsky_post` | filter | Mutate the Bluesky post record before write. |
+| `atmosphere_transform_bsky_post` | filter | Mutate the Bluesky post record before write, including `via`, the name of the publishing app. |
+| `atmosphere_transform_comment` | filter | Mutate the Bluesky reply record built from a comment before write, including `via`. |
 | `atmosphere_transform_document` | filter | Mutate the document record before write. |
 | `atmosphere_transform_publication` | filter | Mutate the publication record before write. |
 | `atmosphere_atproto_preview_transformers` | filter | Add a transformer to the `?atproto={$type}` preview for posts and the front page. |
